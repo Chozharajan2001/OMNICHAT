@@ -449,10 +449,3 @@ export function getModel(
     const provider = getProvider(providerId);
     return provider?.models.find((m) => m.id === modelId);
 }
-
-/**
- * Returns a flat array of all models across all providers.
- */
-export function getAllModels(): ModelDefinition[] {
-    return SUPPORTED_PROVIDERS.flatMap((p) => p.models);
-}

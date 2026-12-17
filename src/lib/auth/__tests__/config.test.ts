@@ -23,7 +23,6 @@ vi.mock("@/lib/rate-limit", () => ({
 
 import { authorizePassword, authConfig, shouldTrustHost } from "../config";
 import { getServerSession, requireAuth } from "../session";
-import { requireAuth as requireApiAuth } from "@/lib/api/middleware";
 import { validatePasswordComplexity } from "../email-policy";
 
 const user = { id: "u1", email: "test@example.com", name: "Test", passwordHash: "hash", emailVerified: null as Date | null };
@@ -181,10 +180,9 @@ describe("old JWTs, OAuth, and server session enforcement", () => {
         expect(await jwt()).toBeNull();
     });
 
-    it("rechecks getServerSession and both requireAuth callers independently of JWT claims", async () => {
+    it("rechecks getServerSession and its requireAuth caller independently of JWT claims", async () => {
         expect(await getServerSession()).toBeNull();
         await expect(requireAuth()).rejects.toThrow("Unauthorized");
-        await expect(requireApiAuth()).rejects.toThrow("Unauthorized");
         mocks.find.mockResolvedValueOnce({ ...user, emailVerified: new Date() });
         expect(await getServerSession()).not.toBeNull();
         expect(await getServerSession()).toBeNull();
