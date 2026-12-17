@@ -9,6 +9,7 @@ import { FolderKanban, Pencil, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/stores/toast-store";
 import { useJsonResource } from "@/hooks/useJsonResource";
 import { DEFAULT_PROJECT_COLOR, ProjectColorField, dotStyleFor } from "@/components/projects/project-color";
+import { ProjectOrderControls } from "@/components/projects/project-order";
 
 interface ProjectItem {
     id: string;
@@ -242,11 +243,16 @@ export default function ProjectsSettingsPage() {
                                         {(project._count?.conversations ?? 0) === 1 ? "" : "s"}
                                     </div>
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex items-center gap-2">
                                     <Button variant="outline" size="sm" className="rounded-full" disabled>
                                         <FolderKanban className="h-3.5 w-3.5" />
                                         Active in sidebar
                                     </Button>
+                                    <ProjectOrderControls
+                                        projectId={project.id}
+                                        projects={projects}
+                                        onReordered={() => void fetchProjects()}
+                                    />
                                     <RenameControl project={project} onRenamed={() => void fetchProjects()} />
                                     <Button
                                         variant="destructive"

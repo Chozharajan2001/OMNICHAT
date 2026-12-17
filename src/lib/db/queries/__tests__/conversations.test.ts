@@ -91,6 +91,7 @@ describe("Conversation Queries", () => {
                 userId: "user-123",
                 name: "Test Project",
                 color: "#7c6dff",
+                position: 0,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };
@@ -127,6 +128,7 @@ describe("Conversation Queries", () => {
                 userId: "different-user",
                 name: "Other Project",
                 color: "#7c6dff",
+                position: 0,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };
@@ -316,6 +318,7 @@ describe("Conversation Queries", () => {
                 userId: "user-123",
                 name: "Test Project",
                 color: "#7c6dff",
+                position: 0,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };
@@ -351,6 +354,7 @@ describe("Conversation Queries", () => {
                 userId: "different-user",
                 name: "Other Project",
                 color: "#7c6dff",
+                position: 0,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };

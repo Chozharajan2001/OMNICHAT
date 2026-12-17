@@ -2,17 +2,25 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth/session";
 import { guardMutationRequest } from "@/lib/api/csrf";
 import { routeTimer } from "@/lib/api/observe";
-import { deleteProject, DuplicateProjectNameError, updateProject } from "@/lib/db/queries/projects";
-import { z, ZodError } from "zod";
+import { projectWriteErrorResponse } from "@/lib/api/project-response";
+import { deleteProject, moveProject, updateProject } from "@/lib/db/queries/projects";
+import { z } from "zod";
 
 const updateProjectSchema = z
     .object({
         name: z.string().min(1).max(80).optional(),
         color: z.string().max(20).optional(),
+        // A move is an update of the project too: it asks the server to put
+        // it one step up or down in the manual order.
+        direction: z.enum(["up", "down"]).optional(),
     })
-    .refine((body) => body.name !== undefined || body.color !== undefined, {
-        message: "Provide name or color",
-    });
+    .refine(
+        (body) =>
+            body.name !== undefined ||
+            body.color !== undefined ||
+            body.direction !== undefined,
+        { message: "Provide name, color or direction" }
+    );
 
 export async function PATCH(
     req: Request,
@@ -35,32 +43,24 @@ export async function PATCH(
         const { id } = await params;
         const body = await req.json();
         // At least one field: an empty object is a caller bug, not a no-op.
-        const { name, color } = updateProjectSchema.parse(body);
+        const { name, color, direction } = updateProjectSchema.parse(body);
+
+        if (direction) {
+            // The whole list comes back in its new order, so the client can
+            // redraw the rows without a second round trip.
+            const projects = await moveProject(session.user.id, id, direction);
+            done(200);
+            return NextResponse.json({ projects });
+        }
 
         const project = await updateProject(session.user.id, id, { name, color });
         done(200);
         return NextResponse.json({ project });
     } catch (error: unknown) {
-        if (error instanceof DuplicateProjectNameError) {
-            done(400);
-            return NextResponse.json(
-                {
-                    error: error.message,
-                    details: [{ code: "custom", path: ["name"], message: error.message }],
-                },
-                { status: 400 }
-            );
-        }
-        if (error instanceof ZodError) {
-            done(400);
-            return NextResponse.json(
-                { error: "Invalid request", details: error.issues },
-                { status: 400 }
-            );
-        }
-        if (error instanceof Error && error.message === "Project not found or access denied") {
-            done(404);
-            return NextResponse.json({ error: "Project not found" }, { status: 404 });
+        const handled = projectWriteErrorResponse(error);
+        if (handled) {
+            done(handled.status);
+            return handled;
         }
         console.error("Failed to update project:", error);
         done(500);
@@ -91,12 +91,14 @@ export async function DELETE(
 
         const { id } = await params;
         await deleteProject(session.user.id, id);
+
         done(200);
         return NextResponse.json({ success: true });
     } catch (error: unknown) {
-        if (error instanceof Error && error.message === "Project not found or access denied") {
-            done(404);
-            return NextResponse.json({ error: "Project not found" }, { status: 404 });
+        const handled = projectWriteErrorResponse(error);
+        if (handled) {
+            done(handled.status);
+            return handled;
         }
         console.error("Failed to delete project:", error);
         done(500);

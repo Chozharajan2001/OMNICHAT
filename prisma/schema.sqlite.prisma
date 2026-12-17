@@ -133,6 +133,9 @@ model Project {
     userId        String
     name          String
     color         String?        @default("#7c6dff")
+    // Manual order in the sidebar and in settings. Existing rows land on 0
+    // and keep their creation order until the first move normalizes them.
+    position      Int            @default(0)
     createdAt     DateTime       @default(now())
     updatedAt     DateTime       @updatedAt
 
@@ -141,6 +144,7 @@ model Project {
 
     @@unique([userId, name])
     @@index([userId, updatedAt])
+    @@index([userId, position])
     @@map("projects")
 }
 
