@@ -505,6 +505,10 @@ export function ConversationSidebar() {
                     <div className="relative">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
+                            // The command palette focuses this field, so it
+                            // needs a stable handle rather than a placeholder
+                            // it has to guess at.
+                            id="conversation-search"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search chats"
