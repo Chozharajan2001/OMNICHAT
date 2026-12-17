@@ -11,7 +11,7 @@ export default function AboutSettingsPage() {
         <div className="space-y-8">
             <div>
                 <div className="section-kicker mb-3">About</div>
-                <h2 className="text-4xl font-semibold tracking-tight">About OmniChat</h2>
+                <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">About OmniChat</h2>
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
                     A personal multi-provider AI workspace focused on bring-your-own-key access,
                     privacy-aware credential storage, and a stronger workspace UX.
@@ -19,25 +19,25 @@ export default function AboutSettingsPage() {
             </div>
 
             <section className="grid gap-6 xl:grid-cols-3">
-                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                     <ShieldCheck className="h-5 w-5 text-primary" />
-                    <div className="mt-4 text-lg font-semibold">Security posture</div>
+                    <h3 className="mt-4 text-lg font-semibold">Security posture</h3>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">
                         API keys are encrypted at rest. This app is designed for self-hosted trust
                         models, not public multi-tenant SaaS.
                     </p>
                 </div>
-                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                     <Boxes className="h-5 w-5 text-primary" />
-                    <div className="mt-4 text-lg font-semibold">Current build scope</div>
+                    <h3 className="mt-4 text-lg font-semibold">Current build scope</h3>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">
                         Phase 1 is complete. Web UX polish is advanced. Desktop, Docker, and cloud
                         packaging are still pending.
                     </p>
                 </div>
-                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                     <Rocket className="h-5 w-5 text-primary" />
-                    <div className="mt-4 text-lg font-semibold">Next major step</div>
+                    <h3 className="mt-4 text-lg font-semibold">Next major step</h3>
                     <p className="mt-2 text-sm leading-6 text-muted-foreground">
                         Phase 2 will focus on desktop/Tauri packaging, local database runtime, and
                         installer-grade behavior.

@@ -55,7 +55,7 @@ function PlaceholderButton({ kind }: { kind: "loading" | "connect" }) {
     }
     return (
         <Button asChild variant="outline" className={classes}>
-            <Link href="/settings/providers">
+            <Link href="/settings/models">
                 <KeyRound className="h-4 w-4" />
                 Connect a provider
             </Link>

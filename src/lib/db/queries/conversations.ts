@@ -177,7 +177,12 @@ export async function getConversationWithMessages(
         },
         include: {
             messages: {
-                orderBy: { createdAt: "asc" },
+                // The same (createdAt, id) order the paging and the delete
+                // boundary use: createdAt alone is not unique, and a history
+                // that sorts differently from the window it is cut from
+                // would hand the caller a different "last message" than the
+                // one it is looking at.
+                orderBy: [{ createdAt: "asc" }, { id: "asc" }],
             },
         },
     });
@@ -315,8 +320,44 @@ export async function getMessagesPaginated(
 }
 
 /**
+ * Delete a conversation's messages from one message onward, including that
+ * message. Used when a user edits a question: the old question and every
+ * answer that followed it are removed so the edited question is asked
+ * against the same earlier history, not on top of the replaced turn.
+ *
+ * The anchor must be a message of this conversation, and the conversation must
+ * belong to the caller -- otherwise a crafted id could delete another user's
+ * transcript or silently match nothing.
+ */
+export async function deleteMessagesFrom(
+    conversationId: string,
+    userId: string,
+    fromMessageId: string
+): Promise<number> {
+    await requireOwnedConversation(conversationId, userId);
+    const anchor = await prisma.message.findFirst({
+        where: { id: fromMessageId, conversationId },
+        select: { id: true, createdAt: true },
+    });
+    if (!anchor) {
+        throw new Error("Message not found");
+    }
+    const result = await prisma.message.deleteMany({
+        where: {
+            conversationId,
+            OR: [
+                { createdAt: { gt: anchor.createdAt } },
+                { createdAt: anchor.createdAt, id: { gte: anchor.id } },
+            ],
+        },
+    });
+    return result.count;
+}
+
+/**
  * Add a message to a conversation.
- */export async function addMessage(
+ */
+export async function addMessage(
     conversationId: string,
     role: "system" | "user" | "assistant",
     content: string,
@@ -424,4 +465,172 @@ export async function generateConversationTitle(
         firstAssistantMessage || ""
     ).substring(0, 100)}`;
     return Promise.resolve(combined.slice(0, 150) || "New Chat");
+}
+
+
+/**
+ * ────────────────────────────────────────────────────────────────
+ *  MESSAGE BOOKMARKS AND SEARCH
+ * ────────────────────────────────────────────────────────────────
+ */
+
+export interface MessageSearchOptions {
+    query?: string;
+    /** Only the messages the user marked. */
+    bookmarkedOnly?: boolean;
+    limit?: number;
+    cursor?: string;
+}
+
+export interface MessageSearchPage {
+    messages: Message[];
+    /** The id of the last row of this page, or null when there is none. */
+    nextCursor: { id: string } | null;
+    hasMore: boolean;
+}
+
+/**
+ * Mark or unmark one message of a conversation.
+ *
+ * The message must belong to this conversation and the conversation to the
+ * caller, so a crafted id cannot mark somebody else's transcript. Clearing
+ * the marker writes null rather than deleting anything: an unbookmarked
+ * message is still a message.
+ */
+export async function setMessageBookmark(
+    conversationId: string,
+    userId: string,
+    messageId: string,
+    bookmarked: boolean
+): Promise<Message> {
+    await requireOwnedConversation(conversationId, userId);
+    const message = await prisma.message.findFirst({
+        where: { id: messageId, conversationId },
+        select: { id: true },
+    });
+    if (!message) {
+        throw new Error("Message not found");
+    }
+    return await prisma.message.update({
+        where: { id: messageId },
+        data: { bookmarkedAt: bookmarked ? new Date() : null },
+    });
+}
+
+/**
+ * The filter a transcript search runs with: the conversation, the marked
+ * messages, and the words. Kept out of the search itself so the paging stays
+ * readable.
+ */
+function messageSearchFilter(
+    conversationId: string,
+    query: string,
+    bookmarkedOnly: boolean
+): Prisma.MessageWhereInput {
+    return {
+        conversationId,
+        ...(bookmarkedOnly ? { bookmarkedAt: { not: null } } : {}),
+        ...(query ? { content: { contains: query } } : {}),
+    };
+}
+
+/**
+ * Search one conversation's transcript, or list the messages the user marked.
+ *
+ * The page is newest first and the cursor is the id of the last row, so the
+ * next page continues where this one stopped instead of re-reading the head
+ * of the thread. An empty query with no bookmark filter matches nothing: it
+ * is not "the whole transcript", because the transcript has its own paging.
+ */
+export async function searchConversationMessages(
+    conversationId: string,
+    userId: string,
+    options: MessageSearchOptions = {}
+): Promise<MessageSearchPage> {
+    await requireOwnedConversation(conversationId, userId);
+    const limit = clampMessageLimit(options.limit);
+    const query = normalizeSearchQuery(options.query);
+    const bookmarkedOnly = options.bookmarkedOnly === true;
+
+    if (!bookmarkedOnly && !query) {
+        return { messages: [], nextCursor: null, hasMore: false };
+    }
+
+    const filters = messageSearchFilter(conversationId, query, bookmarkedOnly);
+
+    let anchor: MessageAnchor | null = null;
+    if (options.cursor) {
+        anchor = await prisma.message.findFirst({
+            where: { id: options.cursor, conversationId },
+            select: { id: true, createdAt: true },
+        });
+        if (!anchor) {
+            throw new Error("Invalid message cursor");
+        }
+    }
+
+    const where: Prisma.MessageWhereInput = anchor
+        ? {
+            AND: [
+                filters,
+                {
+                    OR: [
+                        { createdAt: { lt: anchor.createdAt } },
+                        { createdAt: anchor.createdAt, id: { lt: anchor.id } },
+                    ],
+                },
+            ],
+        }
+        : filters;
+
+    const rows = await prisma.message.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit + 1,
+    });
+
+    const hasMore = rows.length > limit;
+    if (hasMore) rows.pop();
+
+    return {
+        messages: rows,
+        nextCursor: rows.length > 0 ? { id: rows[rows.length - 1].id } : null,
+        hasMore,
+    };
+}
+
+
+/**
+ * The window of the transcript around one message.
+ *
+ * A jump may target a message far outside the loaded window -- a search hit
+ * from last week, a bookmark from a thread that has grown since. The window
+ * is cut around the anchor, so the reader lands on the message itself instead
+ * of on the end of the thread.
+ */
+export async function getMessageWindowAround(
+    conversationId: string,
+    userId: string,
+    messageId: string,
+    limit?: number
+): Promise<MessagePage> {
+    await requireOwnedConversation(conversationId, userId);
+    const size = clampMessageLimit(limit);
+    const anchor = await prisma.message.findFirst({
+        where: { id: messageId, conversationId },
+    });
+    if (!anchor) {
+        throw new Error("Message not found");
+    }
+    const half = Math.floor(size / 2);
+    const older = await olderMessagePage(conversationId, anchor, half);
+    const newer = await newerMessagePage(conversationId, anchor, size - half - 1);
+    const messages = [...older.messages, anchor, ...newer.messages];
+    return {
+        messages,
+        hasMorePrev: older.hasMorePrev,
+        hasMoreNext: newer.hasMoreNext,
+        prevCursor: messages.length > 0 ? { id: messages[0].id } : null,
+        nextCursor: messages.length > 0 ? { id: messages[messages.length - 1].id } : null,
+    };
 }

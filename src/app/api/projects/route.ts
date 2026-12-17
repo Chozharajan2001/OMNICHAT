@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "@/lib/auth/session";
-import { createProject, DuplicateProjectNameError, getProjects } from "@/lib/db/queries/projects";
-import { z, ZodError } from "zod";
+import { createProject, getProjects } from "@/lib/db/queries/projects";
+import { projectWriteErrorResponse } from "@/lib/api/project-response";
+import { z } from "zod";
 import { createRateLimiter, getRateLimitHeaders, isRateLimitBackendUnavailableError } from "@/lib/rate-limit";
 import { guardMutationRequest } from "@/lib/api/csrf";
 import { routeTimer, recordRejection } from "@/lib/api/observe";
@@ -19,31 +20,6 @@ const writeRateLimiter = createRateLimiter({
     keyGenerator: (userId) => `write:${userId}`,
 });
 
-
-// POST already sits at its complexity ceiling, so the failure mapping lives here:
-// a refused write is decided by the error, not by the handler. It deliberately
-// does NOT cover the rate-limit-backend error: that one is answered before
-// anything is logged, because its message can carry the internal endpoint/token.
-function projectWriteErrorResponse(error: unknown): NextResponse | null {
-    if (error instanceof DuplicateProjectNameError) {
-        // Documented under 400: the (userId, name) pair is already taken. As a
-        // 500 it read as a server fault, and the sidebar offered no retry path.
-        return NextResponse.json(
-            {
-                error: error.message,
-                details: [{ code: "custom", path: ["name"], message: error.message }],
-            },
-            { status: 400 }
-        );
-    }
-    if (error instanceof ZodError) {
-        return NextResponse.json(
-            { error: "Invalid request", details: error.issues },
-            { status: 400 }
-        );
-    }
-    return null;
-}
 
 export async function GET() {
     const done = routeTimer("GET", "/api/projects");

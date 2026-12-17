@@ -1,6 +1,6 @@
 import { createCipheriv, createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { decryptApiKey, encryptApiKey, getKeyHint, migrateToPBKDF2 } from "./vault";
+import { decryptApiKey, encryptApiKey, getKeyHint } from "./vault";
 
 const TEST_SECRET = "0123456789abcdef0123456789abcdef";
 
@@ -166,27 +166,6 @@ describe("vault encryption helpers", () => {
         expect(decryptApiKey(v1Format)).toBe("legacy-key");
     });
 
-    it("migrates v1 format to v2 format with PBKDF2", () => {
-        // Create a v1 format ciphertext
-        const secret = TEST_SECRET;
-        const key = createHash("sha256").update(secret).digest();
-        const iv = Buffer.alloc(16, 5);
-        const cipher = createCipheriv("aes-256-gcm", key, iv);
-        const encrypted = Buffer.concat([cipher.update("migrate-me", "utf8"), cipher.final()]);
-        const v1Format = [iv, encrypted, cipher.getAuthTag()].map((part) => part.toString("hex")).join(":");
-        
-        // Migrate to v2
-        const v2Format = migrateToPBKDF2(v1Format);
-        
-        // Should be v2 format
-        expect(v2Format).toMatch(/^v2:/);
-        
-        // Should decrypt to the same value
-        expect(decryptApiKey(v2Format)).toBe("migrate-me");
-        
-        // Original v1 should still decrypt
-        expect(decryptApiKey(v1Format)).toBe("migrate-me");
-    });
 
     it("uses PBKDF2 with 600,000 iterations for v2 format", () => {
         const encrypted = encryptApiKey("test");

@@ -133,6 +133,9 @@ model Project {
     userId        String
     name          String
     color         String?        @default("#7c6dff")
+    // Manual order in the sidebar and in settings. Existing rows land on 0
+    // and keep their creation order until the first move normalizes them.
+    position      Int            @default(0)
     createdAt     DateTime       @default(now())
     updatedAt     DateTime       @updatedAt
 
@@ -141,6 +144,7 @@ model Project {
 
     @@unique([userId, name])
     @@index([userId, updatedAt])
+    @@index([userId, position])
     @@map("projects")
 }
 
@@ -153,6 +157,9 @@ model Message {
     providerId     String?
     tokenCount     Int?
     cost           Float?
+    // A bookmark is a marker the user puts on one message. Null means the
+    // message is not bookmarked, so the column carries no extra state.
+    bookmarkedAt   DateTime?
     createdAt      DateTime @default(now())
 
     conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -160,5 +167,7 @@ model Message {
     @@index([conversationId])
     // Transcript reads are always per-conversation in createdAt order (M13).
     @@index([conversationId, createdAt])
+    // The bookmark list is a per-conversation read of the marked messages.
+    @@index([conversationId, bookmarkedAt])
     @@map("messages")
 }

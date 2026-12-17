@@ -48,7 +48,7 @@ function ConfirmationButton() {
                 {busy ? "Confirming..." : "Confirm email"}
             </Button>
             <p role="status" className="text-sm">{message}</p>
-            {done && <Link href="/login" className="text-sm text-primary underline">Continue to sign in</Link>}
+            {done && <Link href="/login" className="inline-block py-1 text-sm text-primary underline">Continue to sign in</Link>}
         </section>
     );
 }
@@ -106,8 +106,10 @@ export function EmailVerificationForms({ mode, enabled }: { mode: "register" | "
                     <RequestForm register={register} />
                 </> : <p className="text-sm text-muted-foreground">Hosted email verification is not enabled on this installation. Development and offline desktop users can sign in directly.</p>}
                 <div className="flex justify-between gap-4 text-sm text-primary">
-                    <Link href="/login" className="underline">Back to sign in</Link>
-                    {enabled && <Link href={register ? "/verify-email" : "/register"} className="underline">{register ? "Resend verification" : "Create account"}</Link>}
+                    {/* py-1 gives the link a 28px tall target; a bare
+                    underline is 20px, which a finger misses. */}
+                <Link href="/login" className="inline-block py-1 underline">Back to sign in</Link>
+                    {enabled && <Link href={register ? "/verify-email" : "/register"} className="inline-block py-1 underline">{register ? "Resend verification" : "Create account"}</Link>}
                 </div>
             </section>
         </main>

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
+import { reportError } from "@/lib/observability/report-error";
 import "./globals.css";
 
 /**
@@ -23,6 +24,7 @@ export default function GlobalError({
     useEffect(() => {
         // Log error to monitoring service
         console.error("Global error:", error);
+        void reportError(error, { kind: "global" });
     }, [error]);
 
     return (

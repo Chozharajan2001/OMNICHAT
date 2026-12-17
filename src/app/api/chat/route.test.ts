@@ -27,10 +27,12 @@ type StreamOptions = {
     onError: (result: { error: unknown }) => Promise<void> | void;
 };
 
+type StoredMessage = ChatMessage & { id?: string };
+
 type ConversationFixture = {
     id: string;
     systemPrompt: string | null;
-    messages: ChatMessage[];
+    messages: StoredMessage[];
 };
 
 type MessageWrite = {
@@ -77,6 +79,7 @@ const mocks = vi.hoisted(() => ({
     transaction: vi.fn<(work: (tx: TransactionClient) => Promise<void>) => Promise<void>>(),
     messageCreate: vi.fn<(input: MessageWrite) => Promise<unknown>>(),
     conversationUpdate: vi.fn<(input: ConversationTouch) => Promise<unknown>>(),
+    deleteMany: vi.fn<(input: unknown) => Promise<{ count: number }>>(),
     checkRateLimit: vi.fn<typeof import("@/lib/rate-limit").chatRateLimiter.check>(),
     fetch: vi.fn<typeof fetch>(),
 }));
@@ -90,7 +93,9 @@ vi.mock("@/lib/db/queries/conversations", () => ({
     addMessage: mocks.addMessage,
 }));
 vi.mock("@/lib/db/queries/preferences", () => ({ getPreferences: mocks.getPreferences }));
-vi.mock("@/lib/db/prisma", () => ({ prisma: { $transaction: mocks.transaction } }));
+vi.mock("@/lib/db/prisma", () => ({
+    prisma: { $transaction: mocks.transaction, message: { deleteMany: mocks.deleteMany } },
+}));
 vi.mock("@/lib/mastra/index", () => ({ createLanguageModel: mocks.createLanguageModel }));
 vi.mock("ai", () => ({ streamText: mocks.streamText }));
 vi.mock("@/lib/rate-limit", async (importOriginal) => {
@@ -260,6 +265,7 @@ beforeEach(() => {
     // not implement a database, commit, rollback, or atomicity guarantees.
     mocks.transaction.mockImplementation(async (work) => { await work(tx); });
     mocks.messageCreate.mockResolvedValue({ id: "synthetic-message" });
+    mocks.deleteMany.mockResolvedValue({ count: 1 });
     mocks.conversationUpdate.mockResolvedValue({ id: "synthetic-conversation" });
     mocks.updateConversation.mockResolvedValue({ id: NEW_ID });
 });
@@ -876,5 +882,67 @@ describe("POST /api/chat - the model pair must exist in the registry (2.4)", () 
         // unknown model failed at request time: both reached the user as a 500.
         expect(mocks.getDecryptedKey).not.toHaveBeenCalled();
         expectNoProviderStart();
+    });
+});
+
+describe("POST /api/chat - a regeneration replaces the answer, not the question", () => {
+    const storedMessages: StoredMessage[] = [
+        { id: "m-user-1", role: "user", content: "Earlier question" },
+        { id: "m-answer-1", role: "assistant", content: "Earlier answer" },
+        { id: "m-user-2", role: "user", content: USER_TEXT },
+        { id: "m-answer-2", role: "assistant", content: "Rejected answer" },
+    ];
+
+    it("drops the replaced answer and asks the stored question again", async () => {
+        mocks.getConversationWithMessages.mockResolvedValueOnce({
+            id: EXISTING_ID, systemPrompt: null, messages: storedMessages,
+        });
+        const response = await POST(request({ conversationId: EXISTING_ID, regenerate: true }));
+
+        expect(response.status).toBe(200);
+        // The answer the user rejected leaves the transcript...
+        expect(mocks.deleteMany).toHaveBeenCalledExactlyOnceWith({
+            where: { conversationId: EXISTING_ID, id: { in: ["m-answer-2"] } },
+        });
+        // ...and the question is not written a second time.
+        expect(mocks.messageCreate).not.toHaveBeenCalled();
+        expect(capturedStream()).toMatchObject({
+            messages: [
+                { role: "system", content: "You are a helpful assistant." },
+                { role: "user", content: "Earlier question" },
+                { role: "assistant", content: "Earlier answer" },
+                { role: "user", content: USER_TEXT },
+            ],
+        });
+    });
+
+    it("refuses a regeneration that is not about the stored question", async () => {
+        mocks.getConversationWithMessages.mockResolvedValueOnce({
+            id: EXISTING_ID, systemPrompt: null, messages: storedMessages,
+        });
+        const response = await POST(request({
+            conversationId: EXISTING_ID,
+            regenerate: true,
+            messages: [{ role: "user", content: "A different question" }],
+        }));
+
+        expect(response.status).toBe(400);
+        expect(mocks.deleteMany).not.toHaveBeenCalled();
+        expectNoProviderStart();
+    });
+
+    it("refuses a regeneration without a conversation", async () => {
+        const response = await POST(request({ regenerate: true }));
+
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({ error: "Nothing to regenerate" });
+        expectNoConversationAccess();
+    });
+
+    it("never asks for a regeneration in private mode", async () => {
+        const response = await POST(request({ privateMode: true, regenerate: true }));
+
+        expect(response.status).toBe(200);
+        expect(mocks.deleteMany).not.toHaveBeenCalled();
     });
 });

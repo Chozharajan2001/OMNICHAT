@@ -95,6 +95,7 @@ CREATE TABLE "projects" (
     "userId" TEXT NOT NULL,
     "name" TEXT NOT NULL,
     "color" TEXT DEFAULT '#7c6dff',
+    "position" INTEGER NOT NULL DEFAULT 0,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL,
     CONSTRAINT "projects_userId_fkey" FOREIGN KEY ("userId") REFERENCES "users" ("id") ON DELETE CASCADE ON UPDATE CASCADE
@@ -110,6 +111,7 @@ CREATE TABLE "messages" (
     "providerId" TEXT,
     "tokenCount" INTEGER,
     "cost" REAL,
+    "bookmarkedAt" DATETIME,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "messages_conversationId_fkey" FOREIGN KEY ("conversationId") REFERENCES "conversations" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
@@ -151,6 +153,9 @@ CREATE INDEX "conversations_projectId_idx" ON "conversations"("projectId");
 CREATE INDEX "projects_userId_updatedAt_idx" ON "projects"("userId", "updatedAt");
 
 -- CreateIndex
+CREATE INDEX "projects_userId_position_idx" ON "projects"("userId", "position");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "projects_userId_name_key" ON "projects"("userId", "name");
 
 -- CreateIndex
@@ -158,3 +163,6 @@ CREATE INDEX "messages_conversationId_idx" ON "messages"("conversationId");
 
 -- CreateIndex
 CREATE INDEX "messages_conversationId_createdAt_idx" ON "messages"("conversationId", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "messages_conversationId_bookmarkedAt_idx" ON "messages"("conversationId", "bookmarkedAt");

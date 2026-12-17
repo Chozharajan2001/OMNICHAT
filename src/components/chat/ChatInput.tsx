@@ -46,11 +46,11 @@ export function ChatInput({
             <div className="glass-panel mx-auto max-w-4xl rounded-[2rem] border border-border/70 p-3 shadow-[0_20px_80px_rgba(0,0,0,0.16)]">
                 <div className="flex flex-col gap-3 sm:flex-row">
                     <div className="relative flex-1">
-                        <div className="mb-2 flex items-center justify-between px-1">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1">
                             <span className="section-kicker">Prompt composer</span>
                             <span className="text-xs text-muted-foreground">
                                 {isLoading
-                                    ? "Finish or stop this reply to send the next one"
+                                    ? "Stop this reply to send the next one"
                                     : sendWithEnter
                                         ? "Enter to send"
                                         : "Ctrl/Cmd+Enter to send"}
@@ -76,7 +76,11 @@ export function ChatInput({
                             placeholder="Ask anything, compare models, or shape the reply with your own voice."
                             disabled={disabled}
                             className={cn(
-                                "min-h-[68px] max-h-[220px] resize-none rounded-[1.5rem] border-0 bg-transparent px-4 py-3 text-base shadow-none",
+                                // 104px, not 68px: the placeholder needs three
+                                // lines at 320px, and the shorter box cut the
+                                // last line off mid-word. The extra 8px keeps a
+                                // fourth line from being clipped.
+                                "min-h-[104px] max-h-[220px] resize-none rounded-[1.5rem] border-0 bg-transparent px-4 py-3 text-base shadow-none",
                                 "sm:min-h-[108px] sm:py-4",
                                 "focus-visible:ring-0 focus-visible:ring-offset-0"
                             )}
@@ -93,6 +97,9 @@ export function ChatInput({
                             className="h-12 w-full shrink-0 rounded-2xl sm:mt-auto sm:h-14 sm:w-14 sm:rounded-full"
                         >
                             <Square className="h-4 w-4" />
+                            {/* On a phone the button is a full-width bar, and a
+                                bar with an icon alone reads as a slab. */}
+                            <span className="sm:hidden">Stop</span>
                         </Button>
                     ) : (
                         <Button
@@ -102,6 +109,9 @@ export function ChatInput({
                             className="h-12 w-full shrink-0 rounded-2xl shadow-[0_16px_30px_var(--shadow-primary)] sm:mt-auto sm:h-14 sm:w-14 sm:rounded-full"
                         >
                             <Send className="h-4 w-4" />
+                            {/* On a phone the button is a full-width bar, and a
+                                bar with an icon alone reads as a slab. */}
+                            <span className="sm:hidden">Send</span>
                         </Button>
                     )}
                 </div>

@@ -145,7 +145,9 @@ describe("ChatInput", () => {
 
     it("replaces the send hint while a reply streams", () => {
         render(<ChatInput {...defaultProps} isLoading={true} sendWithEnter={true} />);
-        expect(screen.getByText("Finish or stop this reply to send the next one")).toBeDefined();
+        // The hint is short on purpose: the longer wording wrapped onto a
+        // second line on a phone and made the composer jump mid-stream.
+        expect(screen.getByText("Stop this reply to send the next one")).toBeDefined();
         expect(screen.queryByText("Enter to send")).toBeNull();
     });
 });

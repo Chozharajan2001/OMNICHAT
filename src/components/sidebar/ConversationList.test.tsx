@@ -7,8 +7,8 @@ import type { Conversation } from "@/stores/chat-store";
 vi.mock("lucide-react", () => ({
     Archive: () => <span data-testid="i-archive" />,
     Download: () => <span data-testid="i-download" />,
-    FolderOpen: () => <span data-testid="i-folder" />,
     MessageSquare: () => <span data-testid="i-message" />,
+    MoreHorizontal: () => <span data-testid="i-more" />,
     Pencil: () => <span data-testid="i-pencil" />,
     Trash2: () => <span data-testid="i-trash" />,
 }));
@@ -80,13 +80,60 @@ describe("ConversationList empty state", () => {
 });
 
 describe("ConversationList row controls", () => {
-    it("names each icon-only action with the conversation title", () => {
+    it("names the row control with the conversation title", () => {
         renderList();
-        // axe reported these as critical button-name violations: an icon with no
-        // text and no label announces nothing at all to a screen reader.
-        expect(screen.getByLabelText("Move “Refund policy draft” to a project")).toBeTruthy();
-        expect(screen.getByLabelText("Archive “Refund policy draft”")).toBeTruthy();
-        expect(screen.getByLabelText("Delete “Refund policy draft”")).toBeTruthy();
+        // axe reported the icon-only buttons as critical button-name
+        // violations: an icon with no text and no label announces nothing at
+        // all to a screen reader.
+        expect(screen.getByLabelText("Actions for “Refund policy draft”")).toBeTruthy();
+    });
+
+    it("offers archive from the row menu", async () => {
+        const onArchive = vi.fn();
+        render(
+            <ConversationList
+                conversations={[{ ...conversation }]}
+                activeConversationId={null}
+                isLoading={false}
+                projects={[]}
+                onAssignProject={vi.fn()}
+                onArchive={onArchive}
+                onDelete={vi.fn()}
+                onExport={vi.fn()}
+                onRename={vi.fn()}
+                emptyMessage={NO_CONVERSATIONS_MESSAGE}
+            />
+        );
+
+        const trigger = screen.getByLabelText("Actions for “Refund policy draft”");
+        trigger.focus();
+        fireEvent.keyDown(trigger, { key: "Enter", code: "Enter" });
+        fireEvent.click(await screen.findByText("Archive"));
+        expect(onArchive).toHaveBeenCalledWith("c-1");
+    });
+
+    it("offers delete from the row menu", async () => {
+        const onDelete = vi.fn();
+        render(
+            <ConversationList
+                conversations={[{ ...conversation }]}
+                activeConversationId={null}
+                isLoading={false}
+                projects={[]}
+                onAssignProject={vi.fn()}
+                onArchive={vi.fn()}
+                onDelete={onDelete}
+                onExport={vi.fn()}
+                onRename={vi.fn()}
+                emptyMessage={NO_CONVERSATIONS_MESSAGE}
+            />
+        );
+
+        const trigger = screen.getByLabelText("Actions for “Refund policy draft”");
+        trigger.focus();
+        fireEvent.keyDown(trigger, { key: "Enter", code: "Enter" });
+        fireEvent.click(await screen.findByText("Delete"));
+        expect(onDelete).toHaveBeenCalledWith("c-1");
     });
 
     it("keeps the actions out of the navigation link", () => {
@@ -98,11 +145,14 @@ describe("ConversationList row controls", () => {
         expect(link?.querySelector("button,[role=combobox]")).toBeNull();
     });
 
-    it("reveals the actions on keyboard focus, not only on hover", () => {
+    it("reveals the row control on keyboard focus, not only on hover", () => {
         renderList();
-        const archive = screen.getByLabelText("Archive “Refund policy draft”");
-        expect(archive.className).toContain("opacity-0");
-        expect(archive.className).toContain("group-focus-within:opacity-100");
+        const trigger = screen.getByLabelText("Actions for “Refund policy draft”");
+        // Hidden on a mouse, where the hover that reveals it exists; visible
+        // on a touch device, where nothing would ever reveal it.
+        expect(trigger.className).toContain("pointer-fine:opacity-0");
+        expect(trigger.className).toContain("pointer-fine:group-hover:opacity-100");
+        expect(trigger.className).toContain("pointer-fine:group-focus-within:opacity-100");
     });
 
     it("offers rename from the row menu with the conversation identity", async () => {
@@ -124,7 +174,7 @@ describe("ConversationList row controls", () => {
 
         // Radix opens on keydown, not on a bare click: a click-only test would
         // pass against a menu that no keyboard user can ever open.
-        const trigger = screen.getByLabelText("Move “Refund policy draft” to a project");
+        const trigger = screen.getByLabelText("Actions for “Refund policy draft”");
         trigger.focus();
         fireEvent.keyDown(trigger, { key: "Enter", code: "Enter" });
         fireEvent.click(await screen.findByText("Rename"));

@@ -14,7 +14,14 @@ const ScrollArea = React.forwardRef<
     className={cn("relative overflow-hidden", className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
+    {/* The viewport wraps its children in a table so a vertical scroll
+        area can hold a horizontal one too. That table sizes itself to the
+        content's max-content width, so one nowrap line -- a conversation
+        title -- made the whole column wider than the panel and pushed the
+        controls at the far end outside it. A fixed table layout with a
+        definite width gives the column the width of the viewport again, and
+        the text inside truncates as it was meant to. */}
+    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit] [&>div]:w-full [&>div]:table-fixed">
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />
