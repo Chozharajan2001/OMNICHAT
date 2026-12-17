@@ -100,7 +100,7 @@ export function ConversationList({
                                 variant="ghost"
                                 size="icon"
                                 aria-label={`Move “${conversation.title}” to a project`}
-                                className="h-11 w-11 shrink-0 rounded-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                                className="h-11 w-11 shrink-0 rounded-full opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100"
                             >
                                 <FolderOpen className="h-3 w-3" />
                             </Button>
@@ -142,7 +142,7 @@ export function ConversationList({
                         variant="ghost"
                         size="icon"
                         aria-label={`Archive “${conversation.title}”`}
-                        className="h-11 w-11 shrink-0 rounded-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                        className="h-11 w-11 shrink-0 rounded-full opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100"
                         onClick={(e) => onArchive(conversation.id, e)}
                     >
                         <Archive className="h-3 w-3" />
@@ -151,7 +151,7 @@ export function ConversationList({
                         variant="ghost"
                         size="icon"
                         aria-label={`Delete “${conversation.title}”`}
-                        className="h-11 w-11 shrink-0 rounded-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                        className="h-11 w-11 shrink-0 rounded-full opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100"
                         onClick={(e) => onDelete(conversation.id, e)}
                     >
                         <Trash2 className="h-3 w-3" />
