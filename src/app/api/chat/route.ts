@@ -26,6 +26,7 @@ import {
 import { chatRequestSchema } from "@/lib/validators/schemas";
 import { chatRateLimiter, getRateLimitHeaders, isRateLimitBackendUnavailableError } from "@/lib/rate-limit";
 import { routeTimer, recordRejection } from "@/lib/api/observe";
+import { reportError } from "@/lib/observability/report-error";
 import { prisma } from "@/lib/db/prisma";
 import { recordChatMessage } from "@/lib/metrics";
 
@@ -563,6 +564,12 @@ export async function POST(req: Request) {
         );
     } catch (error: unknown) {
         const response = chatFailureResponse(error);
+        // Only our own faults are worth a report. A 400 is the caller's
+        // fault and a 503 says the deployment is misconfigured -- either
+        // would drown the signal if every request reported them.
+        if (response.status === 500) {
+            void reportError(error, { kind: "chat" });
+        }
         done(response.status);
         return response;
     }
