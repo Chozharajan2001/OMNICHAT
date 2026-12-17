@@ -34,7 +34,7 @@ export default function PrivacySettingsPage() {
         <div className="space-y-8">
             <div>
                 <div className="section-kicker mb-3">Privacy</div>
-                <h2 className="text-4xl font-semibold tracking-tight">What stays here, and what leaves</h2>
+                <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">What stays here, and what leaves</h2>
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
                     OmniChat holds your keys and your conversations so a chat can happen at all.
                     It sends exactly one thing outward: the prompt for the turn you started.
@@ -46,16 +46,16 @@ export default function PrivacySettingsPage() {
                 {STORED.map((item) => {
                     const Icon = item.icon;
                     return (
-                        <div key={item.title} className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+                        <div key={item.title} className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                             <Icon className="h-5 w-5 text-primary" />
-                            <div className="mt-4 text-lg font-semibold">{item.title}</div>
+                            <h3 className="mt-4 text-lg font-semibold">{item.title}</h3>
                             <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.body}</p>
                         </div>
                     );
                 })}
             </section>
 
-            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                 <div className="mb-4 flex items-center gap-2 text-sm font-medium">
                     <ShieldCheck className="h-4 w-4 text-primary" />
                     What this app does not do
@@ -70,7 +70,7 @@ export default function PrivacySettingsPage() {
                 </ul>
             </section>
 
-            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                 <div className="mb-4 flex items-center gap-2 text-sm font-medium">
                     <EyeOff className="h-4 w-4 text-primary" />
                     Private chat mode
@@ -83,7 +83,7 @@ export default function PrivacySettingsPage() {
                 </p>
             </section>
 
-            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                 <div className="mb-4 flex items-center gap-2 text-sm font-medium">
                     <Trash2 className="h-4 w-4 text-primary" />
                     Taking it back

@@ -10,6 +10,7 @@ import { downloadConversationExport } from "@/lib/conversation-export";
 import { usePersonalizationStore } from "@/stores/personalization-store";
 import { useToast } from "@/stores/toast-store";
 import { SettingsLinkCard } from "@/components/settings/settings-link-card";
+import { SettingsToggle } from "@/components/settings/settings-toggle";
 
 function archivedDeleteCopy(conversation: Conversation | null): string {
     return `“${conversation?.title ?? "This conversation"}” and its messages will be deleted permanently.`;
@@ -145,7 +146,7 @@ export default function ChatsSettingsPage() {
         <div className="space-y-8">
             <div>
                 <div className="section-kicker mb-3">Chats</div>
-                <h2 className="text-4xl font-semibold tracking-tight">Conversation management</h2>
+                <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Conversation management</h2>
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
                     Manage how your chat history behaves today, and track the larger organization
                     features that are still pending.
@@ -153,7 +154,7 @@ export default function ChatsSettingsPage() {
             </div>
 
             <section className="grid gap-6 xl:grid-cols-2">
-                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                     <div className="mb-5 flex items-center gap-3">
                         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/14 text-primary">
                             <EyeOff className="h-5 w-5" />
@@ -166,30 +167,15 @@ export default function ChatsSettingsPage() {
                         </div>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={() => setPrivateChatMode(!privateChatMode)}
-                        className="flex w-full items-center justify-between rounded-[1.25rem] border border-border/70 bg-background/30 px-4 py-4 text-left"
-                    >
-                        <div>
-                            <div className="font-medium">
-                                {privateChatMode ? "Private mode enabled" : "Private mode disabled"}
-                            </div>
-                            <div className="text-sm text-muted-foreground">
-                                When enabled, new chats stream normally but are not persisted.
-                            </div>
-                        </div>
-                        <div className={`h-6 w-11 rounded-full p-1 ${privateChatMode ? "bg-primary" : "bg-muted"}`}>
-                            <div
-                                className={`h-4 w-4 rounded-full bg-white transition-transform ${
-                                    privateChatMode ? "translate-x-5" : "translate-x-0"
-                                }`}
-                            />
-                        </div>
-                    </button>
+                    <SettingsToggle
+                        label={privateChatMode ? "Private mode enabled" : "Private mode disabled"}
+                        description="When enabled, new chats stream normally but are not persisted."
+                        checked={privateChatMode}
+                        onChange={setPrivateChatMode}
+                    />
                 </div>
 
-                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                     <div className="mb-5 flex items-center gap-3">
                         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/14 text-primary">
                             <Trash2 className="h-5 w-5" />
@@ -213,7 +199,7 @@ export default function ChatsSettingsPage() {
                     </Button>
                 </div>
 
-                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                     <div className="mb-5 flex items-center gap-3">
                         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/14 text-primary">
                             <FolderKanban className="h-5 w-5" />
@@ -235,7 +221,7 @@ export default function ChatsSettingsPage() {
                     />
                 </div>
 
-                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                     <div className="mb-5 flex items-center gap-3">
                         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/14 text-primary">
                             <Archive className="h-5 w-5" />
@@ -261,15 +247,15 @@ export default function ChatsSettingsPage() {
                             archivedConversations.map((conversation) => (
                                 <div
                                     key={conversation.id}
-                                    className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-background/20 px-4 py-3"
+                                    className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-border/70 bg-background/20 px-4 py-3 sm:flex-row sm:items-center"
                                 >
                                     <div className="min-w-0">
-                                        <div className="truncate font-medium">{conversation.title}</div>
+                                        <div className="truncate font-medium" title={conversation.title}>{conversation.title}</div>
                                         <div className="truncate text-xs text-muted-foreground">
                                             {conversation.lastMessage?.content || "Archived conversation"}
                                         </div>
                                     </div>
-                                    <div className="flex gap-2">
+                                    <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                                         <Button
                                             variant="outline"
                                             size="sm"
@@ -306,7 +292,7 @@ export default function ChatsSettingsPage() {
                 </div>
             </section>
 
-            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                 <div className="mb-5 flex items-center gap-3">
                     <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/14 text-primary">
                         <MessageSquareDashed className="h-5 w-5" />

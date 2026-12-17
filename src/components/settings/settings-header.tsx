@@ -28,7 +28,7 @@ export function SettingsHeader({
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
                 <div className="section-kicker mb-3">{kicker}</div>
-                <h2 className="text-4xl font-semibold tracking-tight">{title}</h2>
+                <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h2>
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
                     {description}
                 </p>

@@ -31,8 +31,13 @@ export default function SettingsLayout({
                     </div>
                 </div>
 
-                <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-                    <aside className="glass-panel rounded-[2rem] border border-border/70 p-4">
+                {/* minmax(0,1fr) and not the implicit auto track: the
+                    navigation is a row of cards, and an auto track sizes
+                    itself to their widest content instead of to the phone.
+                    The page then grew to 1646px and every setting was cut
+                    off at the right edge. */}
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+                    <aside className="glass-panel min-w-0 rounded-[2rem] border border-border/70 p-4">
                         <div className="mb-6 px-2">
                             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Settings</h1>
                             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -44,7 +49,7 @@ export default function SettingsLayout({
                         <SettingsNav sections={settingsSections} />
                     </aside>
 
-                    <main className="glass-panel rounded-[2rem] border border-border/70 p-5 md:p-8">
+                    <main className="glass-panel min-w-0 rounded-[2rem] border border-border/70 p-5 md:p-8">
                         {children}
                     </main>
                 </div>

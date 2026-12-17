@@ -24,7 +24,7 @@ export function SettingsCard({
     return (
         <section
             className={cn(
-                "rounded-[1.75rem] border border-border/70 bg-background/30 p-6",
+                "rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6",
                 className
             )}
         >

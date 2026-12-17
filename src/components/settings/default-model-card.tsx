@@ -138,11 +138,11 @@ export function DefaultModelCard({
                 </div>
             </div>
 
-            <div className="mt-5 flex items-center gap-3">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
                 <Button
                     onClick={handleSave}
                     disabled={!isDirty || isSaving}
-                    className="rounded-full px-5"
+                    className="w-full rounded-full px-5 sm:w-auto"
                 >
                     {isSaving ? "Saving..." : "Save default model"}
                 </Button>

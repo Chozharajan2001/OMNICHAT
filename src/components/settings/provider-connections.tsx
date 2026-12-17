@@ -110,19 +110,19 @@ function AddKeyPanel({ provider, input, isSaving, error, onInputChange, onSave }
                 <p className="mb-4 text-sm text-muted-foreground">
                     Your key is encrypted before it reaches the database.
                 </p>
-                <div className="flex gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row">
                     <Input
                         type="password"
                         placeholder={provider.keyPlaceholder}
                         value={input}
                         onChange={(event) => onInputChange(provider.id, event.target.value)}
-                        className="h-12 rounded-2xl border-border/70 bg-background/60"
+                        className="h-12 w-full rounded-2xl border-border/70 bg-background/60"
                         disabled={isSaving}
                     />
                     <Button
                         onClick={() => onSave(provider)}
                         disabled={!input.trim() || isSaving}
-                        className="rounded-full px-5"
+                        className="w-full shrink-0 rounded-full px-5 sm:w-auto"
                     >
                         {isSaving ? "Saving..." : "Save"}
                     </Button>
@@ -137,7 +137,9 @@ function AddKeyPanel({ provider, input, isSaving, error, onInputChange, onSave }
                     href={provider.docsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="underline underline-offset-4 hover:text-foreground"
+                    // inline-block plus padding: the link is 16px tall as
+                    // plain text, which is below the 24px a finger needs.
+                    className="inline-block py-1 underline underline-offset-4 hover:text-foreground"
                 >
                     provider documentation
                 </a>
@@ -153,31 +155,35 @@ function ProviderCard(props: CardProps) {
     return (
         <section
             className={cn(
-                "rounded-[1.75rem] border p-6",
+                "rounded-[1.75rem] border p-4 sm:p-6",
                 state === "none"
                     ? "border-border/70 bg-background/30"
                     : "border-primary/25 bg-primary/8"
             )}
         >
-            <div className="mb-5 flex items-start justify-between gap-4">
-                <div>
-                    <div className="mb-2 flex items-center gap-2">
+            <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-start">
+                <div className="min-w-0">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
                         <h3 className="text-xl font-semibold">{provider.name}</h3>
                         <ConnectionBadge state={state} />
                     </div>
                     <p className="text-sm leading-6 text-muted-foreground">{provider.description}</p>
                 </div>
 
-                <a href={provider.website} target="_blank" rel="noopener noreferrer">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="rounded-full border border-border/70 bg-background/30"
-                    >
+                {/* asChild, not an anchor wrapping a button: nested
+                    interactive content is invalid HTML, and the anchor had
+                    no target of its own. */}
+                <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="shrink-0 rounded-full border border-border/70 bg-background/30"
+                >
+                    <a href={provider.website} target="_blank" rel="noopener noreferrer">
                         <ExternalLink className="h-4 w-4" />
                         Site
-                    </Button>
-                </a>
+                    </a>
+                </Button>
             </div>
 
             <div className="mb-5 flex flex-wrap gap-2">
@@ -297,9 +303,9 @@ export function ProviderConnections() {
                             className="flex items-center gap-4 rounded-[1.75rem] border border-border/70 bg-background/30 p-6"
                         >
                             <Skeleton className="h-10 w-10 rounded-2xl" />
-                            <div className="flex-1 space-y-2">
+                            <div className="min-w-0 flex-1 space-y-2">
                                 <Skeleton className="h-4 w-32" />
-                                <Skeleton className="h-3 w-56" />
+                                <Skeleton className="h-3 w-full sm:w-56" />
                             </div>
                             <Skeleton className="h-9 w-24 rounded-full" />
                         </div>
@@ -318,7 +324,7 @@ export function ProviderConnections() {
             ) : null}
 
             {!loading && connectedCount === 0 ? (
-                <section className="rounded-[1.75rem] border border-primary/25 bg-primary/8 p-6">
+                <section className="rounded-[1.75rem] border border-primary/25 bg-primary/8 p-4 sm:p-6">
                     <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
                         <Sparkles className="h-4 w-4 text-primary" />
                         First-run setup

@@ -26,11 +26,11 @@ export function SettingsToggle({
             role="switch"
             aria-checked={checked}
             onClick={() => onChange(!checked)}
-            className="flex w-full items-center justify-between gap-4 rounded-[1.25rem] border border-border/70 bg-background/30 px-4 py-4 text-left transition-colors hover:border-primary/30"
+            className="flex w-full items-center justify-between gap-4 rounded-[1.25rem] border border-border/70 bg-background/30 px-4 py-4 text-left transition-colors hover:border-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
                 {Icon ? <Icon className="h-4 w-4 shrink-0 text-primary" /> : null}
-                <div>
+                <div className="min-w-0">
                     <div className="font-medium">{label}</div>
                     <div className="text-sm text-muted-foreground">{description}</div>
                 </div>
