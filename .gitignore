@@ -13,6 +13,11 @@
 # testing
 /coverage
 
+# end-to-end suite output (run artifacts, never tracked)
+/playwright-report
+/test-results
+/e2e/.auth
+
 # next.js
 /.next/
 /out/
