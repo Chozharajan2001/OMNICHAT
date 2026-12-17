@@ -111,6 +111,7 @@ CREATE TABLE "messages" (
     "providerId" TEXT,
     "tokenCount" INTEGER,
     "cost" REAL,
+    "bookmarkedAt" DATETIME,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "messages_conversationId_fkey" FOREIGN KEY ("conversationId") REFERENCES "conversations" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
@@ -162,3 +163,6 @@ CREATE INDEX "messages_conversationId_idx" ON "messages"("conversationId");
 
 -- CreateIndex
 CREATE INDEX "messages_conversationId_createdAt_idx" ON "messages"("conversationId", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "messages_conversationId_bookmarkedAt_idx" ON "messages"("conversationId", "bookmarkedAt");

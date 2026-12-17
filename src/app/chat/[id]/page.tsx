@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { ConversationSidebar } from "@/components/sidebar";
 import { ChatContainer, ModelSelector } from "@/components/chat";
+import { TranscriptSearchButton } from "@/components/chat/transcript-search-button";
 import { useChatStore } from "@/stores/chat-store";
 import { MessageSquareText, PanelLeft, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,10 @@ export default function ConversationPage() {
                             </h1>
                         </div>
                     </div>
-                    <ModelSelector />
+                    <div className="flex items-center gap-2">
+                        <TranscriptSearchButton />
+                        <ModelSelector />
+                    </div>
                 </header>
 
                 {/* Chat Area */}

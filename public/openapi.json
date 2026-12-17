@@ -877,6 +877,236 @@
             "$ref": "#/components/responses/InternalError"
           }
         }
+      },
+      "get": {
+        "summary": "Search the transcript, list the bookmarks, or open the window around one message",
+        "description": "Three reads of one conversation's messages. A query searches the transcript; bookmarked=true lists the messages the user marked; around cuts the window around one message, which is what a jump from a search hit or a bookmark needs when the message is outside the loaded window. Every page is newest first and the cursor continues where the previous page stopped.",
+        "operationId": "searchConversationMessages",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "description": "Words to look for in the message bodies.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "bookmarked",
+            "in": "query",
+            "required": false,
+            "description": "true lists only the messages the user marked.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "around",
+            "in": "query",
+            "required": false,
+            "description": "Cut the window around this message instead of searching.",
+            "schema": {
+              "type": "string",
+              "format": "cuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many messages one page holds.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The cursor of the page before this one.",
+            "schema": {
+              "type": "string",
+              "format": "cuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the transcript.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "messages"
+                  ],
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MessageRecord"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "cuid"
+                        }
+                      }
+                    },
+                    "prevCursor": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "cuid"
+                        }
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    },
+                    "hasMorePrev": {
+                      "type": "boolean"
+                    },
+                    "hasMoreNext": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed query, cursor or message id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found or not owned; an ownership failure is reported as 404, never 403, to avoid confirming other users' ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Bookmark or unbookmark one message",
+        "description": "The message must belong to the conversation and the conversation to the caller; anything else is a 404. Unbookmarking writes null rather than removing the message.",
+        "operationId": "setMessageBookmark",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "messageId",
+                  "bookmarked"
+                ],
+                "properties": {
+                  "messageId": {
+                    "type": "string",
+                    "format": "cuid"
+                  },
+                  "bookmarked": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The message with its new bookmark state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/MessageRecord"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenOrigin"
+          },
+          "404": {
+            "description": "Not found or not owned; an ownership failure is reported as 404, never 403, to avoid confirming other users' ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
       }
     },
     "/projects": {

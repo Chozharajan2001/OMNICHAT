@@ -15,6 +15,7 @@ const storeDouble = vi.hoisted(() => ({
     setConversationId: vi.fn(),
     setConversationTitle: vi.fn(),
     setMessages: vi.fn(),
+    setPage: vi.fn(),
     addMessage: vi.fn(),
     removeMessage: vi.fn(),
     updateMessage: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("@/stores/chat-store", () => ({
                 setConversationId: storeDouble.setConversationId,
                 setConversationTitle: storeDouble.setConversationTitle,
                 setMessages: storeDouble.setMessages,
+                setPage: storeDouble.setPage,
                 addMessage: storeDouble.addMessage,
                 removeMessage: storeDouble.removeMessage,
                 updateMessage: storeDouble.updateMessage,
@@ -35,7 +37,7 @@ vi.mock("@/stores/chat-store", () => ({
             // The hook reads the whole store without a selector.
             return typeof selector === "function" ? selector(state) : state;
         },
-        { getState: () => ({}) }
+        { getState: () => ({ setPage: storeDouble.setPage }) }
     ),
 }));
 

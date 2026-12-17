@@ -33,7 +33,7 @@ import yaml from "react-syntax-highlighter/dist/esm/languages/prism/yaml";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { User, Bot, Copy, Check, RefreshCw, Pencil } from "lucide-react";
+import { User, Bot, Bookmark, Copy, Check, RefreshCw, Pencil } from "lucide-react";
 import { useToast } from "@/stores/toast-store";
 
 // The `Prism` build pulls every refractor grammar into the client bundle:
@@ -198,12 +198,46 @@ function clipboardTimeout(): Promise<never> {
 }
 
 interface MessageActionsProps {
+    messageId: string;
     role: "system" | "user" | "assistant";
     content: string;
+    /** Whether the user has marked this message. */
+    bookmarked?: boolean;
     /** Ask the question behind the last answer again. */
     onRegenerate?: () => void;
     /** Edit this question and ask it again. */
     onEdit?: (content: string) => void;
+    /** Mark or unmark this message. */
+    onToggleBookmark?: (messageId: string, bookmarked: boolean) => void;
+}
+
+/**
+ * The bookmark control. Its own component so the actions row does not spend
+ * its branch budget on the two states of one button.
+ */
+function BookmarkButton({
+    messageId,
+    bookmarked,
+    onToggle,
+}: {
+    messageId: string;
+    bookmarked?: boolean;
+    onToggle: (messageId: string, bookmarked: boolean) => void;
+}) {
+    return (
+        <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 rounded-full border border-border/70 bg-background/30 px-3 text-xs"
+            onClick={() => onToggle(messageId, !bookmarked)}
+            aria-label={bookmarked ? "Remove bookmark" : "Bookmark this message"}
+        >
+            <Bookmark
+                className={cn("mr-1 h-3.5 w-3.5", bookmarked && "fill-current text-primary")}
+            />
+            {bookmarked ? "Bookmarked" : "Bookmark"}
+        </Button>
+    );
 }
 
 /**
@@ -211,10 +245,13 @@ interface MessageActionsProps {
  * edited (a question). Its own component so the bubble keeps to rendering.
  */
 function MessageActions({
+    messageId,
     role,
     content,
+    bookmarked,
     onRegenerate,
     onEdit,
+    onToggleBookmark,
 }: MessageActionsProps) {
     const [copied, setCopied] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -306,6 +343,14 @@ function MessageActions({
                 </Button>
             ) : null}
 
+            {onToggleBookmark ? (
+                <BookmarkButton
+                    messageId={messageId}
+                    bookmarked={bookmarked}
+                    onToggle={onToggleBookmark}
+                />
+            ) : null}
+
             <Button
                 variant="ghost"
                 size="sm"
@@ -331,27 +376,35 @@ function MessageActions({
 }
 
 interface MessageBubbleProps {
+    messageId?: string;
     role: "system" | "user" | "assistant";
     content: string;
     isStreaming?: boolean;
     density?: "comfortable" | "compact";
     showTokenCount?: boolean;
     tokenCount?: number;
+    /** Whether the user has marked this message. */
+    bookmarked?: boolean;
     /** Ask the question behind the last answer again. */
     onRegenerate?: () => void;
     /** Edit this question and ask it again. */
     onEdit?: (content: string) => void;
+    /** Mark or unmark this message. */
+    onToggleBookmark?: (messageId: string, bookmarked: boolean) => void;
 }
 
 export function MessageBubble({
+    messageId,
     role,
     content,
     isStreaming,
     density = "comfortable",
     showTokenCount = false,
     tokenCount,
+    bookmarked,
     onRegenerate,
     onEdit,
+    onToggleBookmark,
 }: MessageBubbleProps) {
     const isUser = role === "user";
     const isCompact = density === "compact";
@@ -393,10 +446,13 @@ export function MessageBubble({
                                 {isUser ? "You" : "Assistant"}
                         </div>
                             <MessageActions
+                                messageId={messageId ?? ""}
                                 role={role}
                                 content={content}
+                                bookmarked={bookmarked}
                                 onRegenerate={onRegenerate}
                                 onEdit={onEdit}
+                                onToggleBookmark={onToggleBookmark}
                             />
                     </div>
 

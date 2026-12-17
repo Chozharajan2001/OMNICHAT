@@ -6,7 +6,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { useChat, loadOlderMessages } from "@/hooks/useChat";
+import { useChat } from "@/hooks/useChat";
+import { loadOlderMessages } from "@/lib/transcript";
 import { usePreferences } from "@/hooks/usePreferences";
 import { MessageList } from "./MessageList";
 import { ChatInput } from "./ChatInput";

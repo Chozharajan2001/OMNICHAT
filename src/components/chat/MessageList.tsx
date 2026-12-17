@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ArrowDown } from "lucide-react";
 import { MessageBubble } from "./MessageBubble";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChatStore, type MessagePageInfo } from "@/stores/chat-store";
 import { usePersonalizationStore } from "@/stores/personalization-store";
+import { useToast } from "@/stores/toast-store";
 import { DEFAULT_WELCOME_MESSAGE } from "@/lib/constants";
+import { groupByDay } from "@/lib/message-dates";
+import { setMessageBookmark } from "@/lib/transcript";
 
 interface Message {
     id: string;
@@ -14,6 +17,7 @@ interface Message {
     content: string;
     tokenCount?: number;
     createdAt?: string;
+    bookmarkedAt?: string | null;
 }
 
 interface MessageListProps {
@@ -34,6 +38,7 @@ interface BubbleOptions {
     density: "comfortable" | "compact";
     onRegenerate?: () => void;
     onEdit?: (messageId: string, content: string) => void;
+    onToggleBookmark?: (messageId: string, bookmarked: boolean) => void;
 }
 
 /**
@@ -50,9 +55,11 @@ function bubbleProps(
     const isLast = index === messages.length - 1;
     const isLastAnswer = !messages.slice(index + 1).some((m) => m.role === "assistant");
     return {
+        messageId: message.id,
         role: message.role,
         content: message.content,
         tokenCount: message.tokenCount,
+        bookmarked: !!message.bookmarkedAt,
         showTokenCount: options.showTokenCount,
         density: options.density,
         isStreaming: options.isLoading && isLast && message.role === "assistant",
@@ -64,7 +71,86 @@ function bubbleProps(
             message.role === "user"
                 ? (content: string) => options.onEdit?.(message.id, content)
                 : undefined,
+        onToggleBookmark: options.onToggleBookmark,
     };
+}
+
+// One message. Its own component so the grouped list does not carry the
+// per-message markup, and so the row can be skipped by the browser when it
+// is off screen.
+function MessageRow({
+    message,
+    index,
+    messages,
+    options,
+}: {
+    message: Message;
+    index: number;
+    messages: Message[];
+    options: BubbleOptions;
+}) {
+    return (
+        <div data-message-id={message.id} className="transcript-row">
+            <MessageBubble {...bubbleProps(message, index, messages, options)} />
+        </div>
+    );
+}
+
+// The heading of one day. It sticks to the top of the transcript while the
+// reader is inside that day.
+function DaySeparator({ label }: { label: string }) {
+    return (
+        <div className="sticky top-0 z-10 flex justify-center py-2">
+            <span className="rounded-full border border-border/70 bg-background/90 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
+                {label}
+            </span>
+        </div>
+    );
+}
+
+/**
+ * The bookmark toggle. Its own hook so the transcript component does not
+ * spend any of its own branch budget on the failure path.
+ */
+function useBookmarkToggle() {
+    const { success, error: toastError } = useToast();
+
+    return useCallback(
+        async (messageId: string, bookmarked: boolean) => {
+            try {
+                await setMessageBookmark(messageId, bookmarked);
+                success(bookmarked ? "Message bookmarked" : "Bookmark removed");
+            } catch (cause) {
+                toastError(
+                    "Bookmark failed",
+                    cause instanceof Error ? cause.message : undefined
+                );
+            }
+        },
+        [success, toastError]
+    );
+}
+
+/**
+ * Scroll to the message the reader asked for. The target arrives with the
+ * window that is loaded around it, so the effect waits for the messages as
+ * well as for the target.
+ */
+function useJumpToMessage(
+    scrollRef: RefObject<HTMLDivElement | null>,
+    messages: Message[]
+) {
+    const jumpTargetId = useChatStore((state) => state.jumpTargetId);
+    const setJumpTargetId = useChatStore((state) => state.setJumpTargetId);
+
+    useEffect(() => {
+        if (!jumpTargetId) return;
+        const element = scrollRef.current?.querySelector(
+            `[data-message-id="${jumpTargetId}"]`
+        );
+        element?.scrollIntoView({ behavior: "smooth", block: "center" });
+        setJumpTargetId(null);
+    }, [jumpTargetId, messages, scrollRef, setJumpTargetId]);
 }
 
 // Its own component because MessageList spent its branch budget on rendering
@@ -167,12 +253,16 @@ export function MessageList({
     // An empty greeting is the user's own saved value; the default sentence is
     // applied here at read time instead of being written back into storage.
     const welcomeMessage = usePersonalizationStore((state) => greetingFor(state.welcomeMessage));
+    const groups = useMemo(() => groupByDay(messages), [messages]);
+    const onToggleBookmark = useBookmarkToggle();
     // Reading history un-sticks the transcript so a reply streaming in below
     // does not yank the reader back down mid-answer.
     const stopSticking = useCallback(() => {
         stickToBottom.current = false;
         setAwayFromBottom(true);
     }, []);
+
+    useJumpToMessage(scrollRef, messages);
 
     const scrollToLatest = useCallback(() => {
         const el = scrollRef.current;
@@ -262,17 +352,26 @@ export function MessageList({
                         onBeginLoad={stopSticking}
                         onLoadOlder={onLoadOlder}
                     />
-                    {messages.map((message, index) => (
-                        <MessageBubble
-                            key={message.id || `msg-${index}`}
-                            {...bubbleProps(message, index, messages, {
-                                isLoading: !!isLoading,
-                                showTokenCount,
-                                density: chatDensity,
-                                onRegenerate,
-                                onEdit,
-                            })}
-                        />
+                    {groups.map((group) => (
+                        <div key={group.key || "undated"}>
+                            {group.label ? <DaySeparator label={group.label} /> : null}
+                            {group.items.map((item) => (
+                                <MessageRow
+                                    key={item.message.id || `msg-${item.index}`}
+                                    message={item.message}
+                                    index={item.index}
+                                    messages={messages}
+                                    options={{
+                                        isLoading: !!isLoading,
+                                        showTokenCount,
+                                        density: chatDensity,
+                                        onRegenerate,
+                                        onEdit,
+                                        onToggleBookmark,
+                                    }}
+                                />
+                            ))}
+                        </div>
                     ))}
                 </div>
             </div>
