@@ -229,8 +229,8 @@ export default function LoginForm({ oauth }: { oauth: OAuthAvailability }) {
                             Verify your email, then sign in again. Development and offline desktop setups can sign in directly when verification is disabled.
                         </p>
                         <div className="flex flex-wrap justify-center gap-4">
-                            <Button variant="link" onClick={() => router.push("/register")}>Create account</Button>
-                            <Button variant="link" onClick={() => router.push("/verify-email")}>Verify email or resend link</Button>
+                            <Button variant="link" className="h-9" onClick={() => router.push("/register")}>Create account</Button>
+                            <Button variant="link" className="h-9" onClick={() => router.push("/verify-email")}>Verify email or resend link</Button>
                         </div>
                         <p className="text-center text-xs text-muted-foreground">
                             By signing in, you agree to our Terms of Service and Privacy Policy.
