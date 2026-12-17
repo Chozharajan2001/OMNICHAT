@@ -100,8 +100,8 @@ function MessageRow({
 // reader is inside that day.
 function DaySeparator({ label }: { label: string }) {
     return (
-        <div className="sticky top-0 z-10 flex justify-center py-2">
-            <span className="rounded-full border border-border/70 bg-background/90 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
+        <div className="sticky top-0 z-10 flex justify-center bg-background/80 py-2 backdrop-blur-md">
+            <span className="rounded-full border border-border/70 bg-background/90 px-3 py-1 text-xs text-muted-foreground">
                 {label}
             </span>
         </div>
@@ -304,7 +304,7 @@ export function MessageList({
     if (messages.length === 0) {
         return (
             <div
-                className="h-full overflow-auto"
+                className="h-full overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 tabIndex={0}
                 aria-label="Welcome panel"
             >

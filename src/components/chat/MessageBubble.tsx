@@ -228,14 +228,16 @@ function BookmarkButton({
         <Button
             variant="ghost"
             size="sm"
-            className="h-8 rounded-full border border-border/70 bg-background/30 px-3 text-xs"
+            className="h-11 w-11 shrink-0 rounded-full border border-border/70 bg-background/30 px-0 text-xs sm:h-8 sm:w-auto sm:px-3"
             onClick={() => onToggle(messageId, !bookmarked)}
             aria-label={bookmarked ? "Remove bookmark" : "Bookmark this message"}
         >
             <Bookmark
-                className={cn("mr-1 h-3.5 w-3.5", bookmarked && "fill-current text-primary")}
+                className={cn("h-3.5 w-3.5 sm:mr-1", bookmarked && "fill-current text-primary")}
             />
-            {bookmarked ? "Bookmarked" : "Bookmark"}
+            <span className="hidden sm:inline">
+                {bookmarked ? "Bookmarked" : "Bookmark"}
+            </span>
         </Button>
     );
 }
@@ -313,17 +315,17 @@ function MessageActions({
     }
 
     return (
-        <div className="flex items-center gap-1">
+        <div className="flex w-full flex-wrap items-center gap-1 sm:w-auto sm:flex-nowrap">
             {role === "assistant" && onRegenerate ? (
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 rounded-full border border-border/70 bg-background/30 px-3 text-xs"
+                    className="h-11 w-11 shrink-0 rounded-full border border-border/70 bg-background/30 px-0 text-xs sm:h-8 sm:w-auto sm:px-3"
                     onClick={onRegenerate}
                     aria-label="Ask this question again"
                 >
-                    <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                    Ask again
+                    <RefreshCw className="h-3.5 w-3.5 sm:mr-1" />
+                    <span className="hidden sm:inline">Ask again</span>
                 </Button>
             ) : null}
 
@@ -331,15 +333,15 @@ function MessageActions({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8 rounded-full border border-border/70 bg-background/30 px-3 text-xs"
+                    className="h-11 w-11 shrink-0 rounded-full border border-border/70 bg-background/30 px-0 text-xs sm:h-8 sm:w-auto sm:px-3"
                     onClick={() => {
                         setDraft(content);
                         setEditing(true);
                     }}
                     aria-label="Edit your question"
                 >
-                    <Pencil className="mr-1 h-3.5 w-3.5" />
-                    Edit
+                    <Pencil className="h-3.5 w-3.5 sm:mr-1" />
+                    <span className="hidden sm:inline">Edit</span>
                 </Button>
             ) : null}
 
@@ -354,20 +356,20 @@ function MessageActions({
             <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 rounded-full border border-border/70 bg-background/30 px-3 text-xs"
+                className="h-11 w-11 shrink-0 rounded-full border border-border/70 bg-background/30 px-0 text-xs sm:h-8 sm:w-auto sm:px-3"
                 onClick={handleCopy}
                 disabled={!content}
                 aria-label={copied ? "Message copied" : "Copy message to clipboard"}
             >
                 {copied ? (
                     <>
-                        <Check className="mr-1 h-3.5 w-3.5" />
-                        Copied
+                        <Check className="h-3.5 w-3.5 sm:mr-1" />
+                        <span className="hidden sm:inline">Copied</span>
                     </>
                 ) : (
                     <>
-                        <Copy className="mr-1 h-3.5 w-3.5" />
-                        Copy
+                        <Copy className="h-3.5 w-3.5 sm:mr-1" />
+                        <span className="hidden sm:inline">Copy</span>
                     </>
                 )}
             </Button>
@@ -441,7 +443,7 @@ export function MessageBubble({
                 </div>
 
                     <div className={cn("flex-1 min-w-0", isCompact ? "space-y-1.5" : "space-y-2")}>
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="text-sm font-medium">
                                 {isUser ? "You" : "Assistant"}
                         </div>
