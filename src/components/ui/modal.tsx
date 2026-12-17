@@ -107,7 +107,7 @@ export function Modal({
     }
 
     return createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-4 sm:items-center sm:py-0">
             <div
                 aria-hidden="true"
                 className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-sm"
@@ -121,11 +121,11 @@ export function Modal({
                 onKeyDown={handleKeyDown}
                 tabIndex={-1}
                 className={cn(
-                    "glass-panel relative z-10 w-full max-w-sm rounded-2xl border border-border/70 p-6 shadow-[0_28px_120px_rgba(0,0,0,0.32)] outline-none",
+                    "glass-panel relative z-10 flex max-h-[90dvh] w-full max-w-sm flex-col rounded-2xl border border-border/70 p-6 shadow-[0_28px_120px_rgba(0,0,0,0.32)] outline-none",
                     className
                 )}
             >
-            <div className="mb-4 flex items-start justify-between gap-4">
+            <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
                 <h3 id={titleId} className="text-lg font-semibold">
                     {title}
                 </h3>
@@ -140,7 +140,7 @@ export function Modal({
                     </button>
                 ) : null}
             </div>
-            <div>{children}</div>
+            <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
             </div>
         </div>,
         document.body
