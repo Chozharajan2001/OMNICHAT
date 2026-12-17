@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Archive, Download, EyeOff, MessageSquareDashed, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Download, EyeOff, FolderKanban, MessageSquareDashed, RotateCcw, Trash2 } from "lucide-react";
 import { useChatStore, type Conversation } from "@/stores/chat-store";
 import { downloadConversationExport } from "@/lib/conversation-export";
 import { usePersonalizationStore } from "@/stores/personalization-store";
 import { useToast } from "@/stores/toast-store";
+import { SettingsLinkCard } from "@/components/settings/settings-link-card";
 
 function archivedDeleteCopy(conversation: Conversation | null): string {
     return `“${conversation?.title ?? "This conversation"}” and its messages will be deleted permanently.`;
@@ -210,6 +211,28 @@ export default function ChatsSettingsPage() {
                         <Trash2 className="h-4 w-4" />
                         {isDeleting ? "Deleting..." : "Delete everything"}
                     </Button>
+                </div>
+
+                <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+                    <div className="mb-5 flex items-center gap-3">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/14 text-primary">
+                            <FolderKanban className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h3 className="text-xl font-semibold">Projects</h3>
+                            <p className="text-sm text-muted-foreground">
+                                Group conversations into a project, and order the projects the way
+                                you work.
+                            </p>
+                        </div>
+                    </div>
+
+                    <SettingsLinkCard
+                        href="/settings/projects"
+                        title="Manage projects"
+                        description="Create, rename, reorder, and delete projects."
+                        icon={FolderKanban}
+                    />
                 </div>
 
                 <div className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">

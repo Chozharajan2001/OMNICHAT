@@ -554,7 +554,7 @@ export function ConversationSidebar() {
                         variant="ghost"
                         className="w-full justify-start gap-2 rounded-2xl border border-border/70 bg-background/30 py-6"
                     >
-                        <Link href="/settings/preferences" onClick={closeMobileSidebar}>
+                        <Link href="/settings/general" onClick={closeMobileSidebar}>
                             <Settings className="h-4 w-4" />
                             Settings & Personalization
                         </Link>
