@@ -177,7 +177,12 @@ export async function getConversationWithMessages(
         },
         include: {
             messages: {
-                orderBy: { createdAt: "asc" },
+                // The same (createdAt, id) order the paging and the delete
+                // boundary use: createdAt alone is not unique, and a history
+                // that sorts differently from the window it is cut from
+                // would hand the caller a different "last message" than the
+                // one it is looking at.
+                orderBy: [{ createdAt: "asc" }, { id: "asc" }],
             },
         },
     });
@@ -315,8 +320,44 @@ export async function getMessagesPaginated(
 }
 
 /**
+ * Delete a conversation's messages from one message onward, including that
+ * message. Used when a user edits a question: the old question and every
+ * answer that followed it are removed so the edited question is asked
+ * against the same earlier history, not on top of the replaced turn.
+ *
+ * The anchor must be a message of this conversation, and the conversation must
+ * belong to the caller -- otherwise a crafted id could delete another user's
+ * transcript or silently match nothing.
+ */
+export async function deleteMessagesFrom(
+    conversationId: string,
+    userId: string,
+    fromMessageId: string
+): Promise<number> {
+    await requireOwnedConversation(conversationId, userId);
+    const anchor = await prisma.message.findFirst({
+        where: { id: fromMessageId, conversationId },
+        select: { id: true, createdAt: true },
+    });
+    if (!anchor) {
+        throw new Error("Message not found");
+    }
+    const result = await prisma.message.deleteMany({
+        where: {
+            conversationId,
+            OR: [
+                { createdAt: { gt: anchor.createdAt } },
+                { createdAt: anchor.createdAt, id: { gte: anchor.id } },
+            ],
+        },
+    });
+    return result.count;
+}
+
+/**
  * Add a message to a conversation.
- */export async function addMessage(
+ */
+export async function addMessage(
     conversationId: string,
     role: "system" | "user" | "assistant",
     content: string,

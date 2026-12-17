@@ -189,6 +189,221 @@ function reportSendError(
     report.removeMessage(report.assistantMsgId);
 }
 
+/**
+ * The server's own error text, when it has one. Error bodies are not
+ * guaranteed to be JSON (proxies, 5xx HTML pages); never let parsing mask the
+ * real error.
+ */
+async function errorMessageFrom(response: Response): Promise<string> {
+    let message = `Failed to send message (${response.status})`;
+    try {
+        const errorData = await response.json();
+        if (typeof errorData?.error === "string") {
+            message = errorData.error;
+        }
+    } catch {
+        // keep the status-based message
+    }
+    return message;
+}
+
+/**
+ * One streaming answer. A fresh question, a regeneration and an edited
+ * question differ in the body they send, not in how the answer comes back --
+ * so they share this path, and the failure handling with it.
+ */
+async function streamAnswer(
+    body: Record<string, unknown>,
+    signal: AbortSignal,
+    handlers: {
+        onConversation?: (id: string) => void;
+        onUserMessage?: (id: string) => void;
+        onUpdate: (answer: string) => void;
+    }
+): Promise<{ notice: string | null }> {
+    const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal,
+    });
+
+    if (!response.ok) {
+        throw new Error(await errorMessageFrom(response));
+    }
+
+    const conversationId = response.headers.get("X-Conversation-Id");
+    if (conversationId) {
+        handlers.onConversation?.(conversationId);
+    }
+    // The row id of the question that was just stored. The client asked with
+    // its own id, so the two have to be tied together before an edit can name
+    // the stored message.
+    const userMessageId = response.headers.get("X-User-Message-Id");
+    if (userMessageId) {
+        handlers.onUserMessage?.(userMessageId);
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) {
+        throw new Error("No response body");
+    }
+
+    const decoder = new TextDecoder();
+    let accumulated = "";
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        accumulated += chunk;
+
+        // Update THIS turn's assistant message by id. If the user switched
+        // conversations mid-stream the message is gone and the update is a
+        // safe no-op instead of overwriting another conversation's last
+        // message. The marker and whatever follows it are never shown as
+        // answer text, so they cannot flash before the split below.
+        handlers.onUpdate(splitStreamNotice(accumulated).answer);
+    }
+
+    // Final pass: the answer and an appended stream failure are different
+    // things and belong in different channels -- the message body and the
+    // error banner.
+    const { answer, notice } = splitStreamNotice(accumulated);
+    handlers.onUpdate(answer);
+    return { notice };
+}
+
+interface TurnOptions {
+    body: Record<string, unknown>;
+    assistantMsgId: string;
+    signal: AbortSignal;
+    /** This turn's own assistant message, so an abort can withdraw it. */
+    assistantMsgIdRef: { current: string | null };
+    /** The answer text as it arrived: an empty one means "nothing was said". */
+    accumulated: { current: string };
+    /** Whether a conversation id from the server should be adopted. */
+    adoptConversation: boolean;
+    setError: (message: string | null) => void;
+    setConversationId: (id: string | null) => void;
+    updateMessage: (id: string, content: string) => void;
+    removeMessage: (id: string) => void;
+    onUserMessage?: (id: string) => void;
+    onComplete?: (id: string) => void;
+    onError?: (error: Error) => void;
+}
+
+/**
+ * Run one turn to the end: the request, the streamed answer, and the failure
+ * rules. A stopped turn keeps its partial answer and withdraws an empty
+ * placeholder; a failed one withdraws the placeholder and keeps the question.
+ */
+async function performTurn(options: TurnOptions): Promise<void> {
+    let conversationId: string | null = null;
+    try {
+        const { notice } = await streamAnswer(options.body, options.signal, {
+            onConversation: (id) => {
+                conversationId = id;
+                if (options.adoptConversation) {
+                    options.setConversationId(id);
+                }
+            },
+            onUserMessage: (id) => options.onUserMessage?.(id),
+            onUpdate: (answer) => {
+                options.accumulated.current = answer;
+                options.updateMessage(options.assistantMsgId, answer);
+            },
+        });
+        options.setError(notice);
+        if (conversationId) {
+            options.onComplete?.(conversationId);
+        }
+    } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") {
+            // User cancelled the request. Keep the partial answer; drop the
+            // empty message -- where "empty" means no answer text.
+            if (options.accumulated.current.trim() === "" && options.assistantMsgIdRef.current) {
+                options.removeMessage(options.assistantMsgIdRef.current);
+            }
+            return;
+        }
+
+        reportSendError(err, {
+            setError: options.setError,
+            dropConversation: () => options.setConversationId(null),
+            removeMessage: options.removeMessage,
+            assistantMsgId: options.assistantMsgId,
+            onError: options.onError,
+        });
+    }
+}
+
+/** The request body every turn shares. */
+function turnBody(options: {
+    transcript: TranscriptMessage[];
+    providerId: string;
+    modelId: string;
+    conversationId: string | null;
+    projectId?: string | null;
+    privateMode: boolean;
+    systemPrompt?: string;
+    temperature: number;
+    maxTokens: number;
+    regenerate: boolean;
+}): Record<string, unknown> {
+    return {
+        messages: options.transcript,
+        providerId: options.providerId,
+        modelId: options.modelId,
+        conversationId: options.privateMode ? undefined : options.conversationId,
+        projectId: options.privateMode ? undefined : options.projectId ?? undefined,
+        privateMode: options.privateMode,
+        systemPrompt: options.systemPrompt,
+        temperature: options.temperature,
+        maxTokens: options.maxTokens,
+        regenerate: options.regenerate,
+    };
+}
+
+/**
+ * The question a regeneration would ask again: the last one in the
+ * transcript. Everything after it is the answer being replaced.
+ */
+function findRegenerationTarget(messages: Message[]): {
+    question: TranscriptMessage;
+    questionIndex: number;
+} | null {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+        if (messages[index].role === "user") {
+            return {
+                question: { role: "user", content: messages[index].content },
+                questionIndex: index,
+            };
+        }
+    }
+    return null;
+}
+
+/**
+ * Remember which stored row a visible message is. A message the server sent
+ * is its own address; a message just sent is mapped from the id the response
+ * carries. An edit has to name the stored row, not the client's own id.
+ */
+function rememberPersistedIds(
+    messages: Message[],
+    map: Map<string, string>,
+    clientId?: string,
+    storedId?: string
+): void {
+    for (const message of messages) {
+        map.set(message.id, message.id);
+    }
+    if (clientId && storedId) {
+        map.set(clientId, storedId);
+    }
+}
+
 export function useChat(options: UseOmniChatOptions = {}) {
     const {
         conversationId: conversationIdProp,
@@ -226,11 +441,14 @@ export function useChat(options: UseOmniChatOptions = {}) {
     const abortControllerRef = useRef<AbortController | null>(null);
     const currentAssistantMsgIdRef = useRef<string | null>(null);
     const accumulatedContentRef = useRef<string>("");
+    // Which stored row each visible message is. Ephemeral like the window
+    // cursor: a reload re-reads the transcript and the ids come back with it.
+    const persistedIdsRef = useRef<Map<string, string>>(new Map());
 
     const handleSubmit = useCallback(
         async (e?: React.FormEvent) => {
             e?.preventDefault();
-            
+
             if (!input.trim() || isLoading) return;
 
             // Create user message
@@ -240,8 +458,9 @@ export function useChat(options: UseOmniChatOptions = {}) {
             const transcript = buildTranscript(messages, userMessage, privateMode);
 
             // Add user message to store
+            const userMsgId = createMessageId();
             addMessage({
-                id: createMessageId(),
+                id: userMsgId,
                 role: "user",
                 content: userMessage,
                 createdAt: new Date().toISOString(),
@@ -267,98 +486,32 @@ export function useChat(options: UseOmniChatOptions = {}) {
             accumulatedContentRef.current = "";
 
             try {
-                const response = await fetch("/api/chat", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        messages: transcript,
+                await performTurn({
+                    body: turnBody({
+                        transcript,
                         providerId,
                         modelId,
-                        conversationId: privateMode ? undefined : conversationId,
-                        projectId: privateMode ? undefined : projectId ?? undefined,
+                        conversationId,
+                        projectId,
                         privateMode,
                         systemPrompt,
                         temperature,
                         maxTokens,
+                        regenerate: false,
                     }),
-                    signal: abortControllerRef.current.signal,
-                });
-
-                if (!response.ok) {
-                    // Error bodies are not guaranteed to be JSON (proxies,
-                    // 5xx HTML pages); never let parsing mask the real error.
-                    let message = `Failed to send message (${response.status})`;
-                    try {
-                        const errorData = await response.json();
-                        if (typeof errorData?.error === "string") {
-                            message = errorData.error;
-                        }
-                    } catch {
-                        // keep the status-based message
-                    }
-                    throw new Error(message);
-                }
-
-                // Get conversation ID from response header
-                const newConversationId = response.headers.get("X-Conversation-Id");
-                if (newConversationId && !privateMode && !conversationId) {
-                    setConversationId(newConversationId);
-                }
-
-                // Handle streaming response
-                const reader = response.body?.getReader();
-                const decoder = new TextDecoder();
-
-                if (!reader) {
-                    throw new Error("No response body");
-                }
-
-                let accumulatedContent = "";
-
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-
-                    const chunk = decoder.decode(value, { stream: true });
-                    accumulatedContent += chunk;
-                    accumulatedContentRef.current = accumulatedContent;
-
-                    // Update THIS turn's assistant message by id. If the
-                    // user switched conversations mid-stream the message is
-                    // gone and the update is a safe no-op instead of
-                    // overwriting another conversation's last message.
-                    // The marker and whatever follows it are never shown as
-                    // answer text, so they cannot flash before the split below.
-                    updateMessage(assistantMsgId, splitStreamNotice(accumulatedContent).answer);
-                }
-
-                // Final pass: the answer and an appended stream failure are
-                // different things and belong in different channels -- the
-                // message body and the error banner.
-                const { answer, notice } = splitStreamNotice(accumulatedContent);
-                updateMessage(assistantMsgId, answer);
-                setError(notice);
-
-                if (newConversationId && !privateMode) {
-                    onComplete?.(newConversationId);
-                }
-            } catch (err: unknown) {
-                if (err instanceof Error && err.name === "AbortError") {
-                    // User cancelled the request. Keep the partial answer; drop
-                    // the empty message -- where "empty" means no answer text,
-                    // ignoring a notice that may have arrived with the abort.
-                    if (splitStreamNotice(accumulatedContentRef.current).answer.trim() === ""
-                        && currentAssistantMsgIdRef.current) {
-                        removeMessage(currentAssistantMsgIdRef.current);
-                    }
-                    return;
-                }
-
-                reportSendError(err, {
-                    setError,
-                    dropConversation: () => setConversationId(null),
-                    removeMessage,
                     assistantMsgId,
+                    signal: abortControllerRef.current.signal,
+                    assistantMsgIdRef: currentAssistantMsgIdRef,
+                    accumulated: accumulatedContentRef,
+                    adoptConversation: !privateMode && !conversationId,
+                    setError,
+                    setConversationId,
+                    updateMessage,
+                    removeMessage,
+                    onUserMessage: (id) => {
+                        persistedIdsRef.current.set(userMsgId, id);
+                    },
+                    onComplete,
                     onError,
                 });
             } finally {
@@ -422,6 +575,8 @@ export function useChat(options: UseOmniChatOptions = {}) {
                 const data = await response.json();
                 const loadedMessages = toStoreMessages(data.messages as StoredMessageRow[]);
 
+                rememberPersistedIds(loadedMessages, persistedIdsRef.current);
+
                 setMessages(loadedMessages);
                 setConversationId(id);
                 setConversationTitle(data.title);
@@ -447,6 +602,221 @@ export function useChat(options: UseOmniChatOptions = {}) {
         []
     );
 
+    // Ask the last question again and replace the answer it produced. The
+    // server owns the decision: the stored transcript has to end with that
+    // question, or the regeneration is refused rather than answered against
+    // something else.
+    const regenerateLastAnswer = useCallback(async () => {
+        if (isLoading) return;
+
+        const target = findRegenerationTarget(messages);
+        if (!target) {
+            setError("There is no question to ask again yet.");
+            return;
+        }
+
+        // The rejected answer leaves the transcript before the new one starts,
+        // so the reader watches one answer, not two.
+        setMessages(messages.slice(0, target.questionIndex + 1));
+
+        const assistantMsgId = createMessageId();
+        addMessage({
+            id: assistantMsgId,
+            role: "assistant",
+            content: "",
+            modelId,
+            providerId,
+            createdAt: new Date().toISOString(),
+        });
+
+        setIsLoading(true);
+        setError(null);
+        abortControllerRef.current = new AbortController();
+        currentAssistantMsgIdRef.current = assistantMsgId;
+        accumulatedContentRef.current = "";
+
+        try {
+            await performTurn({
+                body: turnBody({
+                    // A private turn carries the transcript it has; a stored
+                    // one names only the question, because the server builds
+                    // the history itself. buildTranscript keeps the private
+                    // cap in force either way.
+                    transcript: buildTranscript(
+                        messages.slice(0, target.questionIndex),
+                        target.question.content,
+                        privateMode
+                    ),
+                    providerId,
+                    modelId,
+                    conversationId,
+                    projectId,
+                    privateMode,
+                    systemPrompt,
+                    temperature,
+                    maxTokens,
+                    regenerate: !privateMode,
+                }),
+                assistantMsgId,
+                signal: abortControllerRef.current.signal,
+                assistantMsgIdRef: currentAssistantMsgIdRef,
+                accumulated: accumulatedContentRef,
+                adoptConversation: false,
+                setError,
+                setConversationId,
+                updateMessage,
+                removeMessage,
+                onComplete,
+                onError,
+            });
+        } finally {
+            setIsLoading(false);
+            abortControllerRef.current = null;
+            currentAssistantMsgIdRef.current = null;
+            accumulatedContentRef.current = "";
+        }
+    }, [
+        isLoading,
+        messages,
+        providerId,
+        modelId,
+        conversationId,
+        projectId,
+        privateMode,
+        systemPrompt,
+        temperature,
+        maxTokens,
+        setMessages,
+        addMessage,
+        updateMessage,
+        setConversationId,
+        removeMessage,
+        onComplete,
+        onError,
+    ]);
+
+    // Edit a question and ask it again. The stored transcript loses the old
+    // question and every answer that followed it, so the edited question is
+    // asked against the same earlier history -- not on top of the turn it
+    // replaces.
+    const editMessage = useCallback(async (messageId: string, content: string) => {
+        if (isLoading) return;
+
+        const trimmed = content.trim();
+        const index = messages.findIndex((message) => message.id === messageId);
+        if (index < 0 || !trimmed || messages[index].role !== "user") return;
+
+        const storedId = persistedIdsRef.current.get(messageId);
+        if (!privateMode && conversationId) {
+            // Without the stored row id the transcript cannot be truncated,
+            // and asking the edited text anyway would append it to a
+            // transcript that still holds the old turn. Refuse instead of
+            // letting the screen and the server disagree.
+            if (!storedId) {
+                setError(
+                    "That question can no longer be edited. Reload the conversation and try again."
+                );
+                return;
+            }
+            const response = await fetch(
+                `/api/conversations/${conversationId}/messages?fromMessageId=${encodeURIComponent(storedId)}`,
+                { method: "DELETE" }
+            );
+            if (!response.ok) {
+                setError("That question could not be edited. The conversation was left unchanged.");
+                return;
+            }
+        }
+
+        setMessages(messages.slice(0, index));
+
+        // The edited question is asked again, so it is shown again: the
+        // transcript must not lose the question its answer belongs to.
+        const userMsgId = createMessageId();
+        addMessage({
+            id: userMsgId,
+            role: "user",
+            content: trimmed,
+            createdAt: new Date().toISOString(),
+        });
+
+        const assistantMsgId = createMessageId();
+        addMessage({
+            id: assistantMsgId,
+            role: "assistant",
+            content: "",
+            modelId,
+            providerId,
+            createdAt: new Date().toISOString(),
+        });
+
+        setIsLoading(true);
+        setError(null);
+        abortControllerRef.current = new AbortController();
+        currentAssistantMsgIdRef.current = assistantMsgId;
+        accumulatedContentRef.current = "";
+
+        try {
+            await performTurn({
+                body: turnBody({
+                    // The earlier context travels with an edited question in
+                    // private mode; a stored turn rebuilds it server-side.
+                    transcript: buildTranscript(
+                        messages.slice(0, index),
+                        trimmed,
+                        privateMode
+                    ),
+                    providerId,
+                    modelId,
+                    conversationId,
+                    projectId,
+                    privateMode,
+                    systemPrompt,
+                    temperature,
+                    maxTokens,
+                    regenerate: false,
+                }),
+                assistantMsgId,
+                signal: abortControllerRef.current.signal,
+                assistantMsgIdRef: currentAssistantMsgIdRef,
+                accumulated: accumulatedContentRef,
+                adoptConversation: false,
+                setError,
+                setConversationId,
+                updateMessage,
+                removeMessage,
+                onUserMessage: (id) => {
+                    persistedIdsRef.current.set(userMsgId, id);
+                },
+                onComplete,
+                onError,
+            });
+        } finally {
+            setIsLoading(false);
+            abortControllerRef.current = null;
+            currentAssistantMsgIdRef.current = null;
+            accumulatedContentRef.current = "";
+        }
+    }, [
+        isLoading,
+        messages,
+        providerId,
+        modelId,
+        conversationId,
+        projectId,
+        privateMode,
+        systemPrompt,
+        temperature,
+        maxTokens,
+        setMessages,
+        addMessage,
+        updateMessage,
+        setConversationId,
+        removeMessage,
+        onComplete,
+        onError,
+    ]);
+
     return {
         // State
         messages,
@@ -462,6 +832,8 @@ export function useChat(options: UseOmniChatOptions = {}) {
         handleStop,
         clearMessages,
         loadConversation,
+        regenerateLastAnswer,
+        editMessage,
         setInput,
         setMessages,
     };

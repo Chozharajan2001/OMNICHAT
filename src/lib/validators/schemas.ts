@@ -33,6 +33,11 @@ export const chatRequestSchema = z
         // H7: chat-started can attach a new conversation to a project;
         // ownership is verified server-side inside createConversation.
         projectId: z.string().cuid().optional(),
+        // A regeneration re-asks the last user message and replaces the answer
+        // that followed it. The server owns the decision: the persisted
+        // transcript must actually end with that user message, so a client
+        // cannot ask a different question to be re-run.
+        regenerate: z.boolean().optional().default(false),
     })
     // The pair must exist in the registry before it reaches the SDK. Without
     // this, an unknown provider threw inside createLanguageModel and an unknown

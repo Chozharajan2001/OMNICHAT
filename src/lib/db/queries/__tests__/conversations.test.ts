@@ -232,7 +232,10 @@ describe("Conversation Queries", () => {
             expect(result).toEqual(mockConversation);
             expect(mockPrisma.conversation.findUnique).toHaveBeenCalledWith({
                 where: { id: "conv-123", userId: "user-123" },
-                include: { messages: { orderBy: { createdAt: "asc" } } },
+                // createdAt alone is not unique, so the transcript is read
+                // in the same (createdAt, id) order the paging and the
+                // delete boundary use.
+                include: { messages: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
             });
         });
 

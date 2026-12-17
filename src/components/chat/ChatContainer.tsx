@@ -56,6 +56,8 @@ export function ChatContainer({ conversationId, className }: ChatContainerProps)
         handleSubmit,
         handleStop,
         loadConversation,
+        regenerateLastAnswer,
+        editMessage,
     } = useChat({
         conversationId: privateChatMode ? null : conversationId,
         projectId: activeProjectId,
@@ -135,6 +137,8 @@ export function ChatContainer({ conversationId, className }: ChatContainerProps)
                     isInitialLoading={isHistoryLoading}
                     showTokenCount={preferences?.showTokenCount ?? false}
                     onLoadOlder={loadOlderMessages}
+                    onRegenerate={regenerateLastAnswer}
+                    onEdit={editMessage}
                 />
             </div>
 
