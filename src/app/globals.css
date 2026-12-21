@@ -394,3 +394,15 @@ textarea,
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
+
+/*
+ * The transcript skips the rendering of the messages that are off screen.
+ * content-visibility keeps the node in the document, so the scroll height and
+ * every anchor into it stay correct, while the browser does not lay out or
+ * paint the bubbles the reader cannot see. The intrinsic size is the space
+ * the browser reserves for a row it has not rendered yet.
+ */
+.transcript-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}

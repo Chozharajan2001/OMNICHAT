@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { reportError } from "@/lib/observability/report-error";
 
 /**
  * Error boundary for route segments.
@@ -20,6 +21,7 @@ export default function Error({
     useEffect(() => {
         // Log error to monitoring service
         console.error("Route error:", error);
+        void reportError(error, { kind: "route" });
     }, [error]);
 
     return (

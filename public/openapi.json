@@ -245,6 +245,12 @@
                   "type": "integer",
                   "format": "int64"
                 }
+              },
+              "X-User-Message-Id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Row id of the question that was just stored. Absent in private mode, and absent on a regeneration (that question was already stored)."
               }
             },
             "content": {
@@ -798,6 +804,311 @@
         }
       }
     },
+    "/conversations/{id}/messages": {
+      "delete": {
+        "summary": "Truncate the transcript from one message onward",
+        "description": "Drops the named message and every message that followed it. This is what an edited question needs: the old question and the answers it produced leave the thread, so the edited question is asked against the same earlier history instead of on top of the turn it replaces. The message must belong to the conversation and the conversation to the caller; anything else is a 404, never a silent no-op.",
+        "operationId": "truncateConversationMessages",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          },
+          {
+            "name": "fromMessageId",
+            "in": "query",
+            "required": true,
+            "description": "Id of the message to truncate from. It is deleted together with everything that followed it.",
+            "schema": {
+              "type": "string",
+              "format": "cuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transcript was truncated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "deletedCount": {
+                      "type": "integer",
+                      "description": "How many messages were removed."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The query is malformed (a missing or non-cuid message id).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenOrigin"
+          },
+          "404": {
+            "description": "Unknown conversation, or the message is not one of its messages (same response, no enumeration).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "get": {
+        "summary": "Search the transcript, list the bookmarks, or open the window around one message",
+        "description": "Three reads of one conversation's messages. A query searches the transcript; bookmarked=true lists the messages the user marked; around cuts the window around one message, which is what a jump from a search hit or a bookmark needs when the message is outside the loaded window. Every page is newest first and the cursor continues where the previous page stopped.",
+        "operationId": "searchConversationMessages",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "description": "Words to look for in the message bodies.",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "bookmarked",
+            "in": "query",
+            "required": false,
+            "description": "true lists only the messages the user marked.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "around",
+            "in": "query",
+            "required": false,
+            "description": "Cut the window around this message instead of searching.",
+            "schema": {
+              "type": "string",
+              "format": "cuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many messages one page holds.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "The cursor of the page before this one.",
+            "schema": {
+              "type": "string",
+              "format": "cuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the transcript.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "messages"
+                  ],
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MessageRecord"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "cuid"
+                        }
+                      }
+                    },
+                    "prevCursor": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "cuid"
+                        }
+                      }
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    },
+                    "hasMorePrev": {
+                      "type": "boolean"
+                    },
+                    "hasMoreNext": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A malformed query, cursor or message id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Not found or not owned; an ownership failure is reported as 404, never 403, to avoid confirming other users' ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Bookmark or unbookmark one message",
+        "description": "The message must belong to the conversation and the conversation to the caller; anything else is a 404. Unbookmarking writes null rather than removing the message.",
+        "operationId": "setMessageBookmark",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "messageId",
+                  "bookmarked"
+                ],
+                "properties": {
+                  "messageId": {
+                    "type": "string",
+                    "format": "cuid"
+                  },
+                  "bookmarked": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The message with its new bookmark state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "message": {
+                      "$ref": "#/components/schemas/MessageRecord"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Schema violation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenOrigin"
+          },
+          "404": {
+            "description": "Not found or not owned; an ownership failure is reported as 404, never 403, to avoid confirming other users' ids.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/projects": {
       "get": {
         "summary": "List projects",
@@ -969,8 +1280,8 @@
     },
     "/projects/{id}": {
       "patch": {
-        "summary": "Rename a project",
-        "description": "Provide name or color (or both). A duplicate (userId, name) pair is a 400, not a 500.",
+        "summary": "Rename, recolor or move a project",
+        "description": "Provide name, color or direction. `direction` moves the project one step up or down in the manual order and answers with the whole list in its new order. A duplicate (userId, name) pair is a 400, not a 500.",
         "operationId": "updateProject",
         "tags": [
           "Projects"
@@ -1002,6 +1313,14 @@
                     "type": "string",
                     "maxLength": 20,
                     "nullable": true
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "up",
+                      "down"
+                    ],
+                    "description": "Move the project one step up or down in the manual order."
                   }
                 }
               }
@@ -1010,19 +1329,37 @@
         },
         "responses": {
           "200": {
-            "description": "Updated project.",
+            "description": "The updated project, or every project in its new order when `direction` was used.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "project"
-                  ],
-                  "properties": {
-                    "project": {
-                      "$ref": "#/components/schemas/Project"
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "project"
+                      ],
+                      "properties": {
+                        "project": {
+                          "$ref": "#/components/schemas/Project"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "projects"
+                      ],
+                      "properties": {
+                        "projects": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ProjectWithCount"
+                          }
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -2144,7 +2481,8 @@
           "conversationId",
           "role",
           "content",
-          "createdAt"
+          "createdAt",
+          "bookmarkedAt"
         ],
         "properties": {
           "id": {
@@ -2181,6 +2519,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "bookmarkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the user marked this message. Null while it is not bookmarked."
           }
         }
       },
@@ -2338,7 +2682,8 @@
           "userId",
           "name",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "position"
         ],
         "properties": {
           "id": {
@@ -2364,6 +2709,10 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "position": {
+            "type": "integer",
+            "description": "The manual order of the project in the sidebar. Lower comes first."
           }
         }
       },
@@ -2675,6 +3024,11 @@
             "type": "string",
             "format": "cuid",
             "description": "Applied when this request creates the conversation."
+          },
+          "regenerate": {
+            "type": "boolean",
+            "default": false,
+            "description": "Ask the last stored question again and replace the answer it produced. The stored transcript must end with the question named in `messages`, and the answers that followed it are deleted before the new one is streamed; anything else is a 400. Never sent in private mode, where nothing is stored."
           }
         }
       },

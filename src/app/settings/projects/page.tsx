@@ -9,6 +9,7 @@ import { FolderKanban, Pencil, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/stores/toast-store";
 import { useJsonResource } from "@/hooks/useJsonResource";
 import { DEFAULT_PROJECT_COLOR, ProjectColorField, dotStyleFor } from "@/components/projects/project-color";
+import { ProjectOrderControls } from "@/components/projects/project-order";
 
 interface ProjectItem {
     id: string;
@@ -203,7 +204,7 @@ export default function ProjectsSettingsPage() {
             <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                 <div>
                     <div className="section-kicker mb-3">Projects</div>
-                    <h2 className="text-4xl font-semibold tracking-tight">Workspace grouping</h2>
+                    <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Workspace grouping</h2>
                     <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
                         Group conversations into projects so the sidebar can focus on a specific body
                         of work instead of a flat list.
@@ -215,7 +216,7 @@ export default function ProjectsSettingsPage() {
                 </Button>
             </div>
 
-            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-6">
+            <section className="rounded-[1.75rem] border border-border/70 bg-background/30 p-4 sm:p-6">
                 {isLoading ? (
                     <div role="status" aria-live="polite" className="text-sm text-muted-foreground">Loading projects...</div>
                 ) : projects.length === 0 ? (
@@ -227,7 +228,7 @@ export default function ProjectsSettingsPage() {
                         {projects.map((project) => (
                             <div
                                 key={project.id}
-                                className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-background/20 px-4 py-4"
+                                className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-border/70 bg-background/20 px-4 py-4 sm:flex-row sm:items-center"
                             >
                                 <div className="min-w-0">
                                     <div className="flex items-center gap-2 font-medium">
@@ -235,18 +236,23 @@ export default function ProjectsSettingsPage() {
                                             className="h-2.5 w-2.5 rounded-full"
                                             style={dotStyleFor(project.color)}
                                         />
-                                        <span className="truncate">{project.name}</span>
+                                        <span className="truncate" title={project.name}>{project.name}</span>
                                     </div>
                                     <div className="mt-1 text-xs text-muted-foreground">
                                         {project._count?.conversations ?? 0} active conversation
                                         {(project._count?.conversations ?? 0) === 1 ? "" : "s"}
                                     </div>
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                     <Button variant="outline" size="sm" className="rounded-full" disabled>
                                         <FolderKanban className="h-3.5 w-3.5" />
                                         Active in sidebar
                                     </Button>
+                                    <ProjectOrderControls
+                                        projectId={project.id}
+                                        projects={projects}
+                                        onReordered={() => void fetchProjects()}
+                                    />
                                     <RenameControl project={project} onRenamed={() => void fetchProjects()} />
                                     <Button
                                         variant="destructive"

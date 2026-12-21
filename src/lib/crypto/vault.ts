@@ -183,19 +183,3 @@ export function getKeyHint(plainKey: string): string {
     }
     return "..." + plainKey.slice(-4);
 }
-
-/**
- * Re-encrypts a v1 format ciphertext to v2 format with PBKDF2
- * This allows gradual migration of existing encrypted data
- * 
- * @param v1Encrypted - v1 format encrypted data (iv:ciphertext:authTag)
- * @returns v2 format encrypted data (v2:salt:iv:ciphertext:authTag)
- * @throws If the input is not valid v1 format or decryption fails
- */
-export function migrateToPBKDF2(v1Encrypted: string): string {
-    // Decrypt using v1 format
-    const plaintext = decryptApiKey(v1Encrypted);
-    
-    // Re-encrypt using v2 format (PBKDF2)
-    return encryptApiKey(plaintext);
-}

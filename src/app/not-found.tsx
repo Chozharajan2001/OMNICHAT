@@ -22,7 +22,7 @@ export default function NotFound() {
                         Back to chat
                     </Link>
                     <Link
-                        href="/settings/preferences"
+                        href="/settings/general"
                         className="rounded-full border border-border px-6 py-2.5 text-sm"
                     >
                         Settings

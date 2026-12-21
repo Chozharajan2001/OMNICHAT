@@ -96,6 +96,44 @@ jobs:
       - run: pnpm db:generate
       - run: pnpm build
 
+  e2e:
+    # The suite runs against the real server, the real database and a
+    # real session, because the failures worth catching here are the
+    # ones that live between the layers. scripts/e2e-server.mjs boots
+    # the app with its own database and its own seeded account, so the
+    # run never touches anything else.
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    needs: build
+    env:
+      DATABASE_URL: file:./e2e.db
+      AUTH_SECRET: ci-auth-secret-not-for-production
+      ENCRYPTION_SECRET_KEY: ci-encryption-secret-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.8.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm build
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run the suite
+        run: pnpm test:e2e
+      - name: Keep the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
   docker:
     name: Docker images and compose validation
     runs-on: ubuntu-latest

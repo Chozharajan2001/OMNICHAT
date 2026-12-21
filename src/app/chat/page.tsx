@@ -7,6 +7,7 @@
 
 import { ConversationSidebar } from "@/components/sidebar";
 import { ChatContainer, ModelSelector } from "@/components/chat";
+import { TranscriptSearchButton } from "@/components/chat/transcript-search-button";
 import { useChatStore } from "@/stores/chat-store";
 import { Compass, PanelLeft, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,10 @@ export default function ChatPage() {
                             </h1>
                         </div>
                     </div>
-                    <ModelSelector />
+                    <div className="flex items-center gap-2">
+                        <TranscriptSearchButton />
+                        <ModelSelector />
+                    </div>
                 </header>
 
                 {/* Chat Area */}

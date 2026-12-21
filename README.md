@@ -101,6 +101,7 @@ pnpm lint           # ESLint (0 errors, 0 warnings)
 pnpm typecheck      # TypeScript strict check
 pnpm test           # Full suite (node + ui projects)
 pnpm test:ui        # UI component tests only (jsdom)
+pnpm test:e2e       # Playwright end-to-end suite (run pnpm test:e2e:install first)
 pnpm build          # Production build
 pnpm quality:check  # Lint + complexity regression gate
 pnpm db:drift-check # Prisma schema consistency (PostgreSQL vs SQLite)
@@ -122,13 +123,23 @@ Pre-commit hook runs staged quality checks automatically after `pnpm install`.
 - API key management with AES-256-GCM + PBKDF2 encryption
 - 9 AI providers (OpenAI, Anthropic, Google AI, Mistral, Groq, xAI, DeepSeek, Perplexity, NVIDIA NIM)
 - Streaming chat responses with token usage tracking
+- Ask-again and question editing: regenerate the last answer, or edit a question and re-ask it against the same earlier history
+- Privacy disclosure in Settings → Privacy: what is stored encrypted, what reaches the provider, and what the app never does
 - Conversation history, projects, and sidebar navigation
+- Manual project order: move a project up or down in Settings → Projects; the sidebar follows the same order
 - Model selection by provider with temperature/token controls
 - Markdown rendering and code syntax highlighting
+- Settings taxonomy: General, Interface, Models, Chats, Personalization, Account, About, with Privacy under General and Projects under Chats
 - Personalization: theme, density, welcome message, send-with-enter
+- Command palette: Ctrl+K (Cmd+K on macOS) for every action, and `/` to search chats
+- Long transcripts: the thread loads one window at a time, the next older page is prefetched while you read, and the transcript is grouped by day
+- Off-screen transcript rows are skipped by the browser (`content-visibility: auto`), so a long thread stays cheap to paint — browser-native viewport skipping, not a JS windowing virtualizer
+- Message bookmarks, and search inside the conversation with paging; picking a result opens the window around that message and puts the reader on it
 - CSRF protection on all mutation endpoints
 - Distributed rate limiting (Upstash REST Redis, fail-closed)
 - Observability: Prometheus metrics, distributed tracing, alerting
+- Optional Sentry error tracking: off until a DSN is configured, and every report is scrubbed of the user's messages, cookies and identity before it leaves the process
+- End-to-end suite: Playwright drives the real app — sign-in, the command palette, the settings taxonomy and the API guards
 - Health check endpoint at `/api/health`
 
 ## Documentation
@@ -147,6 +158,7 @@ This repository uses pnpm (not npm). The Git root is `omnichat/` (not the parent
 - Schema changes: update BOTH `prisma/schema.prisma` and `prisma/schema.sqlite.prisma`, then run `pnpm db:drift-check`
 - Complexity: new functions must stay at complexity ≤ 10; update baseline with `pnpm quality:baseline` only when justified
 - Tests: node tests in `src/**/*.test.ts`, UI tests in `src/**/*.test.tsx`
+- End-to-end: Playwright, specs in `e2e/`. `scripts/e2e-server.mjs` boots the app with its own SQLite file and its own seeded account, so a run never touches the developer's data. The suite pins `NODE_ENV` and `DESKTOP_MODE` itself — a developer's `.env` must not decide how the suite behaves
 - Route guard (session check, page redirects, public-path exemptions) lives at
   `src/proxy.ts`. Next 16 loads it only from `src/` and renamed middleware to
   proxy; a root-level `middleware.ts` compiles but registers nothing, so the

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Archive, Download, FolderOpen, MessageSquare, Pencil, Trash2 } from "lucide-react";
+import { Archive, Download, MessageSquare, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -25,8 +25,8 @@ interface ConversationListProps {
     isLoading: boolean;
     projects: ProjectOption[];
     onAssignProject: (conversationId: string, projectId: string | null) => void;
-    onArchive: (id: string, e: React.MouseEvent) => void;
-    onDelete: (id: string, e: React.MouseEvent) => void;
+    onArchive: (id: string, e?: React.MouseEvent) => void;
+    onDelete: (id: string, e?: React.MouseEvent) => void;
     onExport: (id: string, title: string) => void;
     onRename: (id: string, title: string) => void;
     onSelect?: () => void;
@@ -89,24 +89,28 @@ export function ConversationList({
                             </div>
                         </div>
                     </Link>
-                    {/* Icon-only controls: each needs a name (axe reported these as
-                        critical button-name violations) and they must reveal on
-                        keyboard focus, not only on hover. They also sit beside the
-                        link now, not inside it -- interactive content nested in an
-                        <a> is invalid HTML. */}
+                    {/* One control per row, and the menu behind it carries every
+                        action. Three buttons reserved 132px of a 258px row, so
+                        the title had 42px left to show and the buttons
+                        themselves were clipped outside the drawer. The trigger
+                        needs a name (axe reported the icon-only buttons as
+                        critical button-name violations), it reveals on
+                        keyboard focus rather than on hover alone, and it sits
+                        beside the link, not inside it: interactive content
+                        nested in an <a> is invalid HTML. */}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                aria-label={`Move “${conversation.title}” to a project`}
-                                className="h-11 w-11 shrink-0 rounded-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                                aria-label={`Actions for “${conversation.title}”`}
+                                className="h-11 w-11 shrink-0 rounded-full opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100"
                             >
-                                <FolderOpen className="h-3 w-3" />
+                                <MoreHorizontal className="h-4 w-4" />
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-52">
-                            <DropdownMenuLabel>Move to project</DropdownMenuLabel>
+                            <DropdownMenuLabel>Conversation</DropdownMenuLabel>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={() => onAssignProject(conversation.id, null)}>
                                 No project
@@ -136,26 +140,19 @@ export function ConversationList({
                                 <Pencil className="h-3 w-3" />
                                 Rename
                             </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onArchive(conversation.id)}>
+                                <Archive className="h-3 w-3" />
+                                Archive
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onClick={() => onDelete(conversation.id)}
+                                className="text-destructive focus:text-destructive"
+                            >
+                                <Trash2 className="h-3 w-3" />
+                                Delete
+                            </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Archive “${conversation.title}”`}
-                        className="h-11 w-11 shrink-0 rounded-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
-                        onClick={(e) => onArchive(conversation.id, e)}
-                    >
-                        <Archive className="h-3 w-3" />
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete “${conversation.title}”`}
-                        className="h-11 w-11 shrink-0 rounded-full opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
-                        onClick={(e) => onDelete(conversation.id, e)}
-                    >
-                        <Trash2 className="h-3 w-3" />
-                    </Button>
                 </div>
             ))}
         </>

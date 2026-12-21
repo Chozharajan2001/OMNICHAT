@@ -24,6 +24,7 @@ const mockPrisma = vi.hoisted(() => ({
     message: {
         findFirst: vi.fn<(args: Prisma.MessageFindFirstArgs) => Promise<Message | null>>(),
         findMany: vi.fn<(args: Prisma.MessageFindManyArgs) => Promise<Message[]>>(),
+        update: vi.fn<(args: Prisma.MessageUpdateArgs) => Promise<Message>>(),
     },
 }));
 
@@ -36,6 +37,9 @@ import {
     getMessagesPaginated,
     findConversationCursor,
     getConversationWithMessages,
+    getMessageWindowAround,
+    searchConversationMessages,
+    setMessageBookmark,
     updateConversation,
     deleteConversation,
 } from "../conversations";
@@ -91,6 +95,7 @@ describe("Conversation Queries", () => {
                 userId: "user-123",
                 name: "Test Project",
                 color: "#7c6dff",
+                position: 0,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };
@@ -127,6 +132,7 @@ describe("Conversation Queries", () => {
                 userId: "different-user",
                 name: "Other Project",
                 color: "#7c6dff",
+                position: 0,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };
@@ -209,6 +215,7 @@ describe("Conversation Queries", () => {
                         providerId: null,
                         tokenCount: null,
                         cost: null,
+                        bookmarkedAt: null,
                         createdAt: new Date(),
                     },
                     {
@@ -220,6 +227,7 @@ describe("Conversation Queries", () => {
                         providerId: null,
                         tokenCount: null,
                         cost: null,
+                        bookmarkedAt: null,
                         createdAt: new Date(),
                     },
                 ],
@@ -232,7 +240,10 @@ describe("Conversation Queries", () => {
             expect(result).toEqual(mockConversation);
             expect(mockPrisma.conversation.findUnique).toHaveBeenCalledWith({
                 where: { id: "conv-123", userId: "user-123" },
-                include: { messages: { orderBy: { createdAt: "asc" } } },
+                // createdAt alone is not unique, so the transcript is read
+                // in the same (createdAt, id) order the paging and the
+                // delete boundary use.
+                include: { messages: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
             });
         });
 
@@ -313,6 +324,7 @@ describe("Conversation Queries", () => {
                 userId: "user-123",
                 name: "Test Project",
                 color: "#7c6dff",
+                position: 0,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };
@@ -348,6 +360,7 @@ describe("Conversation Queries", () => {
                 userId: "different-user",
                 name: "Other Project",
                 color: "#7c6dff",
+                position: 0,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             };
@@ -643,5 +656,151 @@ describe("getMessagesPaginated (D2)", () => {
         mockPrisma.conversation.findFirst.mockResolvedValueOnce(meta);
 
         await expect(getConversationMeta("conv-1", "user-123")).resolves.toBe(meta);
+    });
+});
+
+function messageRow(id: string, overrides: Partial<Message> = {}): Message {
+    return {
+        id,
+        conversationId: "conv-1",
+        role: "user",
+        content: "Hello",
+        modelId: null,
+        providerId: null,
+        tokenCount: null,
+        cost: null,
+        bookmarkedAt: null,
+        createdAt: new Date("2026-12-01T10:00:00.000Z"),
+        ...overrides,
+    };
+}
+
+describe("message bookmarks and search (C5)", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        // The conversation belongs to the caller.
+        mockPrisma.conversation.findFirst.mockResolvedValue({ id: "conv-1" });
+    });
+
+    it("marks a message of the conversation", async () => {
+        mockPrisma.message.findFirst.mockResolvedValue(messageRow("m1"));
+        mockPrisma.message.update.mockImplementation(async (args) =>
+            messageRow("m1", { bookmarkedAt: args.data.bookmarkedAt as Date })
+        );
+
+        const updated = await setMessageBookmark("conv-1", "user-123", "m1", true);
+
+        expect(mockPrisma.message.update).toHaveBeenCalledWith({
+            where: { id: "m1" },
+            data: { bookmarkedAt: expect.any(Date) },
+        });
+        expect(updated.bookmarkedAt).toBeInstanceOf(Date);
+    });
+
+    it("clears the bookmark with null rather than deleting the message", async () => {
+        mockPrisma.message.findFirst.mockResolvedValue(messageRow("m1"));
+        mockPrisma.message.update.mockImplementation(async (args) =>
+            messageRow("m1", { bookmarkedAt: args.data.bookmarkedAt as Date })
+        );
+
+        await setMessageBookmark("conv-1", "user-123", "m1", false);
+
+        expect(mockPrisma.message.update).toHaveBeenCalledWith({
+            where: { id: "m1" },
+            data: { bookmarkedAt: null },
+        });
+    });
+
+    it("refuses a message that is not part of the conversation", async () => {
+        mockPrisma.message.findFirst.mockResolvedValue(null);
+
+        await expect(setMessageBookmark("conv-1", "user-123", "m-other", true)).rejects.toThrow(
+            "Message not found"
+        );
+        expect(mockPrisma.message.update).not.toHaveBeenCalled();
+    });
+
+    it("searches the transcript by content", async () => {
+        mockPrisma.message.findMany.mockResolvedValue([messageRow("m2", { content: "alpha" })]);
+
+        const page = await searchConversationMessages("conv-1", "user-123", { query: "alpha" });
+
+        expect(mockPrisma.message.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({
+                    conversationId: "conv-1",
+                    content: { contains: "alpha" },
+                }),
+                orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            })
+        );
+        expect(page.messages).toHaveLength(1);
+        expect(page.nextCursor).toEqual({ id: "m2" });
+    });
+
+    it("lists the bookmarked messages", async () => {
+        mockPrisma.message.findMany.mockResolvedValue([
+            messageRow("m3", { bookmarkedAt: new Date("2026-12-02T09:00:00.000Z") }),
+        ]);
+
+        const page = await searchConversationMessages("conv-1", "user-123", {
+            bookmarkedOnly: true,
+        });
+
+        expect(mockPrisma.message.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({ bookmarkedAt: { not: null } }),
+            })
+        );
+        expect(page.messages).toHaveLength(1);
+    });
+
+    it("matches nothing when there is neither a query nor a bookmark filter", async () => {
+        const page = await searchConversationMessages("conv-1", "user-123", {});
+
+        expect(page.messages).toEqual([]);
+        expect(page.hasMore).toBe(false);
+        expect(mockPrisma.message.findMany).not.toHaveBeenCalled();
+    });
+
+    it("continues a search from the cursor of the previous page", async () => {
+        mockPrisma.message.findFirst.mockResolvedValue(
+            messageRow("m5", { createdAt: new Date("2026-12-01T12:00:00.000Z") })
+        );
+        mockPrisma.message.findMany.mockResolvedValue([messageRow("m4")]);
+
+        await searchConversationMessages("conv-1", "user-123", { query: "a", cursor: "m5" });
+
+        expect(mockPrisma.message.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({
+                    AND: expect.arrayContaining([
+                        expect.objectContaining({ content: { contains: "a" } }),
+                    ]),
+                }),
+            })
+        );
+    });
+
+    it("cuts the window around a message", async () => {
+        const anchor = messageRow("m5", { createdAt: new Date("2026-12-01T12:00:00.000Z") });
+        mockPrisma.message.findFirst.mockResolvedValue(anchor);
+        mockPrisma.message.findMany
+            .mockResolvedValueOnce([messageRow("m4", { createdAt: new Date("2026-12-01T11:00:00.000Z") })])
+            .mockResolvedValueOnce([messageRow("m6", { createdAt: new Date("2026-12-01T13:00:00.000Z") })]);
+
+        const page = await getMessageWindowAround("conv-1", "user-123", "m5", 3);
+
+        expect(page.messages.map((message) => message.id)).toEqual(["m4", "m5", "m6"]);
+        expect(page.prevCursor).toEqual({ id: "m4" });
+        expect(page.nextCursor).toEqual({ id: "m6" });
+    });
+
+    it("refuses a window around a message of another conversation", async () => {
+        mockPrisma.message.findFirst.mockResolvedValue(null);
+
+        await expect(getMessageWindowAround("conv-1", "user-123", "m-other")).rejects.toThrow(
+            "Message not found"
+        );
     });
 });

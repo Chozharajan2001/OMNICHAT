@@ -43,7 +43,6 @@ export interface Conversation {
     title: string;
     modelId: string;
     providerId: string;
-    folderId?: string | null;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -58,38 +57,4 @@ export interface Message {
     tokenCount?: number;
     cost?: number;
     createdAt: Date;
-}
-
-export type ModelCapability =
-    | "text"
-    | "vision"
-    | "function-calling"
-    | "json-mode"
-    | "streaming"
-    | "code"
-    | "reasoning";
-
-export interface ModelDefinition {
-    id: string;
-    name: string;
-    providerId: string;
-    description: string;
-    contextWindow: number;
-    maxOutputTokens: number;
-    inputPricePerMToken: number;
-    outputPricePerMToken: number;
-    capabilities: ModelCapability[];
-    isDefault?: boolean;
-}
-
-export interface ProviderDefinition {
-    id: string;
-    name: string;
-    description: string;
-    icon: string;
-    website: string;
-    keyPlaceholder: string;
-    docsUrl: string;
-    supportsStreaming: boolean;
-    models: ModelDefinition[];
 }

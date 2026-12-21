@@ -144,6 +144,16 @@ function RenameConversationDialog({ conversation, onClose, onRenamed }: {
  * each other: a filtered-out list is not an account with nothing in it. The
  * wording lives here so ConversationSidebar's own complexity stays unchanged.
  */
+/**
+ * Cancels the click that reached a row action. The row's own buttons pass
+ * their event so the link beside them is not followed; a menu item has no
+ * event to cancel, so the action takes it as optional.
+ */
+function cancelRowEvent(e?: React.MouseEvent): void {
+    e?.preventDefault();
+    e?.stopPropagation();
+}
+
 function conversationListHint(searchQuery: string): string {
     const query = searchQuery.trim();
     return query
@@ -240,9 +250,8 @@ export function ConversationSidebar() {
         router.push("/chat");
     };
 
-    const handleDeleteConversation = async (id: string, e: React.MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
+    const handleDeleteConversation = async (id: string, e?: React.MouseEvent) => {
+        cancelRowEvent(e);
         setDeleteConfirmDialog({ type: "conversation", id });
     };
 
@@ -273,9 +282,8 @@ export function ConversationSidebar() {
         }
     };
 
-    const handleArchiveConversation = async (id: string, e: React.MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
+    const handleArchiveConversation = async (id: string, e?: React.MouseEvent) => {
+        cancelRowEvent(e);
 
         try {
             const response = await fetch(`/api/conversations/${id}`, {
@@ -505,6 +513,10 @@ export function ConversationSidebar() {
                     <div className="relative">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
+                            // The command palette focuses this field, so it
+                            // needs a stable handle rather than a placeholder
+                            // it has to guess at.
+                            id="conversation-search"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search chats"
@@ -554,7 +566,7 @@ export function ConversationSidebar() {
                         variant="ghost"
                         className="w-full justify-start gap-2 rounded-2xl border border-border/70 bg-background/30 py-6"
                     >
-                        <Link href="/settings/preferences" onClick={closeMobileSidebar}>
+                        <Link href="/settings/general" onClick={closeMobileSidebar}>
                             <Settings className="h-4 w-4" />
                             Settings & Personalization
                         </Link>

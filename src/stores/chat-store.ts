@@ -29,6 +29,8 @@ export interface Message {
     providerId?: string;
     tokenCount?: number;
     createdAt: string;
+    /** Set while the user has marked this message; null when they have not. */
+    bookmarkedAt?: string | null;
 }
 
 /**
@@ -57,6 +59,13 @@ interface ChatState {
     // UI state
     isSidebarOpen: boolean;
 
+    /**
+     * The message the transcript should scroll to. It is set by a jump from
+     * the search panel or the bookmark list, and cleared once the scroll
+     * happened, so the same message is not scrolled to twice.
+     */
+    jumpTargetId: string | null;
+
     // Ephemeral list-refresh token. Bumped when a turn creates a conversation
     // the sidebar has never been told about; the sidebar passes it as the
     // refresh key of its /api/conversations read. Not persisted: a reload
@@ -80,6 +89,7 @@ interface ChatState {
 
     toggleSidebar: () => void;
     setSidebarOpen: (open: boolean) => void;
+    setJumpTargetId: (id: string | null) => void;
     bumpListVersion: () => void;
 }
 
@@ -127,8 +137,10 @@ export const useChatStore = create<ChatState>()(
             clearMessages: () => set({ messages: [], conversationId: null, conversationTitle: "New Chat", page: null }),
 
             // UI actions
+            jumpTargetId: null,
             toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
             setSidebarOpen: (open) => set({ isSidebarOpen: open }),
+            setJumpTargetId: (jumpTargetId) => set({ jumpTargetId }),
             bumpListVersion: () => set((state) => ({ listVersion: state.listVersion + 1 })),
         }),
         {

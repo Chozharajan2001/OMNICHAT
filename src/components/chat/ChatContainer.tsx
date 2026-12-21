@@ -6,7 +6,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { useChat, loadOlderMessages } from "@/hooks/useChat";
+import { useChat } from "@/hooks/useChat";
+import { loadOlderMessages } from "@/lib/transcript";
 import { usePreferences } from "@/hooks/usePreferences";
 import { MessageList } from "./MessageList";
 import { ChatInput } from "./ChatInput";
@@ -15,6 +16,7 @@ import { AlertCircle, EyeOff } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useChatStore } from "@/stores/chat-store";
 import { usePersonalizationStore } from "@/stores/personalization-store";
+import { setChatActions } from "@/lib/chat-actions";
 
 interface ChatContainerProps {
     conversationId?: string | null;
@@ -56,6 +58,8 @@ export function ChatContainer({ conversationId, className }: ChatContainerProps)
         handleSubmit,
         handleStop,
         loadConversation,
+        regenerateLastAnswer,
+        editMessage,
     } = useChat({
         conversationId: privateChatMode ? null : conversationId,
         projectId: activeProjectId,
@@ -100,6 +104,14 @@ export function ChatContainer({ conversationId, className }: ChatContainerProps)
         void loadConversation(conversationId);
     }, [conversationId, loadConversation, privateChatMode]);
 
+    // Published for the command palette, which is mounted above this tree and
+    // cannot call this hook. The effect is registered last so the baseline
+    // keys of the two effects above keep their numbers.
+    useEffect(() => {
+        setChatActions({ regenerate: () => void regenerateLastAnswer() });
+        return () => setChatActions({});
+    }, [regenerateLastAnswer]);
+
     return (
         <main className={cn("flex min-h-0 flex-1 flex-col", className)}>
             {privateChatMode ? (
@@ -135,6 +147,8 @@ export function ChatContainer({ conversationId, className }: ChatContainerProps)
                     isInitialLoading={isHistoryLoading}
                     showTokenCount={preferences?.showTokenCount ?? false}
                     onLoadOlder={loadOlderMessages}
+                    onRegenerate={regenerateLastAnswer}
+                    onEdit={editMessage}
                 />
             </div>
 
